@@ -46,20 +46,24 @@ namespace BackgroundTaskMgr {
             std::vector<std::shared_ptr<EfficiencyResourceInfo>> resourceInfoList;
             bgEfficiencyResourcesMgr->GetAllEfficiencyResources(resourceInfoList);
             
+            constexpr int32_t MOCK_UID = 100;
+            constexpr int32_t MOCK_PID = 200;
+            constexpr int32_t MOCK_TIME = 1000;
+            
             // To increase coverage, directly call the inner method with mock data
             std::string reason(data, size);
-            auto mockInfo = std::make_shared<EfficiencyResourceInfo>(1, true, 1000, reason, true, false);
-            mockInfo->SetUid(100);
-            mockInfo->SetPid(200);
+            auto mockInfo = std::make_shared<EfficiencyResourceInfo>(1, true, MOCK_TIME, reason, true, false);
+            mockInfo->SetUid(MOCK_UID);
+            mockInfo->SetPid(MOCK_PID);
             
-            auto mockRecord = std::make_shared<ResourceApplicationRecord>(100, 200, 1, "com.mock.bundle");
+            auto mockRecord = std::make_shared<ResourceApplicationRecord>(MOCK_UID, MOCK_PID, 1, "com.mock.bundle");
             
-            PersistTime mockPersistTime(1, true, 1000, "test", 0);
+            PersistTime mockPersistTime(1, true, MOCK_TIME, "test", 0);
             mockRecord->resourceUnitList_.push_back(mockPersistTime);
             
             std::unordered_map<int32_t, std::shared_ptr<ResourceApplicationRecord>> mockMap;
-            mockMap.emplace(100, mockRecord);
-            bgEfficiencyResourcesMgr->GetAllEfficiencyResourcesInner(mockMap, resourceInfoList, 100, 200, false);
+            mockMap.emplace(MOCK_UID, mockRecord);
+            bgEfficiencyResourcesMgr->GetAllEfficiencyResourcesInner(mockMap, resourceInfoList, MOCK_UID, MOCK_PID, false);
         }
         datas.RewindRead(0);
 

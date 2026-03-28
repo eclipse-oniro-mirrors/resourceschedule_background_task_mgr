@@ -52,7 +52,8 @@ namespace BackgroundTaskMgr {
                 abilityName = "com.mock.ability";
             }
             
-            auto mockRecord = std::make_shared<ContinuousTaskRecord>("com.mock.bundle", abilityName, mockUid, IPCSkeleton::GetCallingPid(), 1, false, std::vector<uint32_t>{1}, -1);
+            auto mockRecord = std::make_shared<ContinuousTaskRecord>("com.mock.bundle", abilityName,
+                mockUid, IPCSkeleton::GetCallingPid(), 1, false, std::vector<uint32_t>{1}, -1);
             mockRecord->isFromWebview_ = false;
             mockRecord->suspendState_ = false;
             

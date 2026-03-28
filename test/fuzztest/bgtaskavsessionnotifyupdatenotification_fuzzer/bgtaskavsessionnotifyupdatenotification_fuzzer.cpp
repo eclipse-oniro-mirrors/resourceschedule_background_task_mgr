@@ -51,7 +51,8 @@ namespace BackgroundTaskMgr {
             int32_t mockPid = IPCSkeleton::GetCallingPid();
             
             // Construct mock record to hit the inner logic
-            auto mockRecord = std::make_shared<ContinuousTaskRecord>("com.mock.bundle", "MockAbility", mockUid, mockPid, 1, false, std::vector<uint32_t>{1}, -1);
+            auto mockRecord = std::make_shared<ContinuousTaskRecord>("com.mock.bundle", "MockAbility",
+                mockUid, mockPid, 1, false, std::vector<uint32_t>{1}, -1);
             mockRecord->audioDetectState_ = false;
             std::string key = mockRecord->bundleName_ + "_" + mockRecord->abilityName_;
             bgContinuousTaskMgr->continuousTaskInfosMap_.emplace(key, mockRecord);

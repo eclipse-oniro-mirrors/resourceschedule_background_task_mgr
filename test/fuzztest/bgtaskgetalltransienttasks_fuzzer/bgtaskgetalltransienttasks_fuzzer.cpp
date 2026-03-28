@@ -17,12 +17,19 @@
 #include "securec.h"
 
 #include "background_task_mgr_service.h"
+#include "bg_transient_task_mgr.h"
+#include "device_info_manager.h"
+#include "timer_manager.h"
+#include "decision_maker.h"
+#include "key_info.h"
+#include "ipc_skeleton.h"
 
 namespace OHOS {
 namespace BackgroundTaskMgr {
     const std::string BGTASK_SERVICE_NAME = "BgtaskMgrService";
     constexpr int32_t U32_AT_SIZE = 4;
     bool g_isOnstarted = false;
+    std::shared_ptr<AppExecFwk::EventRunner> g_runner {nullptr};
     const std::u16string BACKGROUND_TASK_MGR_STUB_TOKEN = u"ohos.resourceschedule.IBackgroundTaskMgr";
 
     bool DoSomethingInterestingWithMyAPI(const char* data, size_t size)
@@ -34,11 +41,37 @@ namespace BackgroundTaskMgr {
         MessageParcel reply;
         MessageOption option;
         if (!g_isOnstarted) {
-            std::shared_ptr<AppExecFwk::EventRunner> runner_ {nullptr};
-            runner_ = AppExecFwk::EventRunner::Create(BGTASK_SERVICE_NAME);
-            DelayedSingleton<BgTransientTaskMgr>::GetInstance()->Init(runner_);
+            g_runner = AppExecFwk::EventRunner::Create(BGTASK_SERVICE_NAME);
+            DelayedSingleton<BgTransientTaskMgr>::GetInstance()->Init(g_runner);
             g_isOnstarted = true;
         }
+
+        auto bgTransientTaskMgr = DelayedSingleton<BgTransientTaskMgr>::GetInstance();
+        if (bgTransientTaskMgr) {
+            if (!bgTransientTaskMgr->decisionMaker_) {
+                bgTransientTaskMgr->deviceInfoManeger_ = std::make_shared<DeviceInfoManager>();
+                bgTransientTaskMgr->timerManager_ = std::make_shared<TimerManager>(
+                    DelayedSingleton<BackgroundTaskMgrService>::GetInstance().get(), g_runner);
+                bgTransientTaskMgr->decisionMaker_ = std::make_shared<DecisionMaker>(
+                    bgTransientTaskMgr->timerManager_, bgTransientTaskMgr->deviceInfoManeger_);
+            }
+            bgTransientTaskMgr->isReady_.store(true);
+
+            int32_t mockUid = IPCSkeleton::GetCallingUid();
+            int32_t mockPid = IPCSkeleton::GetCallingPid();
+            auto mockKeyInfo = std::make_shared<KeyInfo>("com.mock.pkg", mockUid, mockPid);
+            bgTransientTaskMgr->keyInfoMap_[1] = mockKeyInfo;
+            
+            if (bgTransientTaskMgr->decisionMaker_) {
+                bgTransientTaskMgr->decisionMaker_->GetQuota(mockKeyInfo);
+                bgTransientTaskMgr->decisionMaker_->GetRemainingDelayTime(mockKeyInfo, 1);
+            }
+
+            int32_t remainingQuota = 0;
+            std::vector<std::shared_ptr<DelaySuspendInfo>> list;
+            bgTransientTaskMgr->GetAllTransientTasks(remainingQuota, list);
+        }
+
         uint32_t code = static_cast<uint32_t>(IBackgroundTaskMgrIpcCode::COMMAND_GET_ALL_TRANSIENT_TASKS);
         DelayedSingleton<BackgroundTaskMgrService>::GetInstance()->OnRemoteRequest(
             code, datas, reply, option);

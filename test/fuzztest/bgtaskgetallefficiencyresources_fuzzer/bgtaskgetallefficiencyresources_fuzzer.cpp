@@ -57,7 +57,7 @@ namespace BackgroundTaskMgr {
             PersistTime mockPersistTime(1, true, 1000, "test", 0);
             mockRecord->resourceUnitList_.push_back(mockPersistTime);
             
-            ResourceRecordMap mockMap;
+            std::unordered_map<int32_t, std::shared_ptr<ResourceApplicationRecord>> mockMap;
             mockMap.emplace(100, mockRecord);
             bgEfficiencyResourcesMgr->GetAllEfficiencyResourcesInner(mockMap, resourceInfoList, 100, 200, false);
         }

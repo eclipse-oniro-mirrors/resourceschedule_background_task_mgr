@@ -63,7 +63,8 @@ namespace BackgroundTaskMgr {
             
             std::unordered_map<int32_t, std::shared_ptr<ResourceApplicationRecord>> mockMap;
             mockMap.emplace(MOCK_UID, mockRecord);
-            bgEfficiencyResourcesMgr->GetAllEfficiencyResourcesInner(mockMap, resourceInfoList, MOCK_UID, MOCK_PID, false);
+            bgEfficiencyResourcesMgr->GetAllEfficiencyResourcesInner(mockMap, resourceInfoList,
+                MOCK_UID, MOCK_PID, false);
         }
         datas.RewindRead(0);
 

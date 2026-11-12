@@ -53,19 +53,19 @@ namespace BackgroundTaskMgr {
             // Construct mock record to hit the inner logic
             auto mockRecord = std::make_shared<ContinuousTaskRecord>("com.mock.bundle", "MockAbility",
                 mockUid, mockPid, 1, false, std::vector<uint32_t>{1}, -1);
-            mockRecord->audioDetectState_ = false;
+            mockRecord->audioDetectFail_ = true;
             std::string key = mockRecord->bundleName_ + "_" + mockRecord->abilityName_;
             bgContinuousTaskMgr->continuousTaskInfosMap_.emplace(key, mockRecord);
-            
-            // Branch 1: audioDetectState_ is false
+
+            // Branch 1: audioDetectFail_ is true, avsession detect failed and no notification is sent
             bgContinuousTaskMgr->AVSessionNotifyUpdateNotificationInner(mockUid, mockPid, true);
-            
-            // Branch 2: audioDetectState_ is true, isPublish is false, submode contains AVSESSION_AUDIO_PLAYBACK
-            mockRecord->audioDetectState_ = true;
+
+            // Branch 2: audioDetectFail_ is false, isPublish is false, submode contains AVSESSION_AUDIO_PLAYBACK
+            mockRecord->audioDetectFail_ = false;
             mockRecord->bgSubModeIds_ = {BackgroundTaskSubmode::SUBMODE_AVSESSION_AUDIO_PLAYBACK};
             bgContinuousTaskMgr->AVSessionNotifyUpdateNotificationInner(mockUid, mockPid, false);
             
-            // Branch 3: audioDetectState_ is true, isPublish is false, only AUDIO_PLAYBACK mode
+            // Branch 3: audioDetectFail_ is false, isPublish is false, only AUDIO_PLAYBACK mode
             mockRecord->bgSubModeIds_.clear();
             mockRecord->bgModeIds_ = {BackgroundMode::AUDIO_PLAYBACK};
             bgContinuousTaskMgr->AVSessionNotifyUpdateNotificationInner(mockUid, mockPid, false);

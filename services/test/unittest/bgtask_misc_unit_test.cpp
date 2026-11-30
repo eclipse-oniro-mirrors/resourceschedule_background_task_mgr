@@ -16,6 +16,7 @@
 #include <functional>
 #include <chrono>
 #include <thread>
+#include <vector>
 #include <gtest/gtest.h>
 
 #include "ability_state_data.h"
@@ -53,6 +54,7 @@
 #include "watchdog.h"
 #include "int_wrapper.h"
 #include "common_utils.h"
+#include "res_type.h"
 #ifdef GAME_PRE_LAUNCH_ENABLE
 #include "game_pre_launch_mgr.h"
 #endif
@@ -73,6 +75,72 @@ static constexpr int32_t TEST_NUM_ONE = 1;
 #endif
 static constexpr int32_t TEST_NUM_TWO = 2;
 static constexpr int32_t MIN_ALLOW_QUOTA_TIME = 10 * MSEC_PER_SEC; // 10s
+#ifdef DISTRIBUTED_NOTIFICATION_ENABLE
+struct CapturedBgtaskNotification {
+    uint32_t resType;
+    int64_t value;
+    nlohmann::json payload;
+};
+
+static std::vector<CapturedBgtaskNotification> g_bgtaskNotificationEvents;
+
+static void CaptureBgtaskNotificationEvent(uint32_t resType, int64_t value, const nlohmann::json &payload)
+{
+    g_bgtaskNotificationEvents.push_back({resType, value, payload});
+}
+
+class ScopedBgtaskNotificationCapture {
+public:
+    ScopedBgtaskNotificationCapture()
+    {
+        original_ = TaskNotificationSubscriber::reportDataFunc_;
+        g_bgtaskNotificationEvents.clear();
+        TaskNotificationSubscriber::reportDataFunc_ = CaptureBgtaskNotificationEvent;
+    }
+    ~ScopedBgtaskNotificationCapture()
+    {
+        TaskNotificationSubscriber::reportDataFunc_ = original_;
+    }
+
+private:
+    decltype(TaskNotificationSubscriber::reportDataFunc_) original_;
+};
+
+static void PrepareContinuousTaskForUid(int32_t uid)
+{
+    auto mgr = BgContinuousTaskMgr::GetInstance();
+    mgr->continuousTaskInfosMap_.clear();
+    auto record = std::make_shared<ContinuousTaskRecord>();
+    record->uid_ = uid;
+    mgr->continuousTaskInfosMap_[std::to_string(uid) + "_ability_1"] = record;
+    mgr->bgTaskUid_ = BGTASKMGR_UID;
+}
+
+static std::shared_ptr<Notification::Notification> BuildBgtaskNotification(int32_t creatorUid, int32_t ownerUid,
+    const std::string &label, Notification::NotificationContent::Type type, int32_t capsuleStatus)
+{
+    auto request = sptr<Notification::NotificationRequest>(new Notification::NotificationRequest());
+    request->creatorUid_ = creatorUid;
+    request->ownerUid_ = ownerUid;
+    request->label_ = label;
+    request->notificationContentType_ = type;
+    if (type == Notification::NotificationContent::Type::LIVE_VIEW) {
+        auto liveContent = std::make_shared<Notification::NotificationLiveViewContent>();
+        auto extra = std::make_shared<AAFwk::WantParams>();
+        extra->SetParam("event", AAFwk::String::Box("OTHER"));
+        extra->SetParam("CapsuleData.status", AAFwk::Integer::Box(capsuleStatus));
+        liveContent->SetExtraInfo(extra);
+        request->notificationContent_ = std::make_shared<Notification::NotificationContent>(liveContent);
+    } else if (type == Notification::NotificationContent::Type::LOCAL_LIVE_VIEW) {
+        auto localContent = std::make_shared<Notification::NotificationLocalLiveViewContent>();
+        request->notificationContent_ = std::make_shared<Notification::NotificationContent>(localContent);
+    } else {
+        auto normalContent = std::make_shared<Notification::NotificationNormalContent>();
+        request->notificationContent_ = std::make_shared<Notification::NotificationContent>(normalContent);
+    }
+    return std::make_shared<Notification::Notification>(request);
+}
+#endif
 }
 
 class BgTaskMiscUnitTest : public testing::Test {
@@ -1174,5 +1242,289 @@ HWTEST_F(BgTaskMiscUnitTest, NotificationToolsTest_005, TestSize.Level2)
         "prompt", 0, bannerNotificationBtn), ERR_BGTASK_NOTIFICATION_ERR);
 #endif
 }
+
+#ifdef DISTRIBUTED_NOTIFICATION_ENABLE
+/**
+ * @tc.name: BgtaskNotificationReport_Interface_001
+ * @tc.desc: test ReportNotificationState with start event.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(BgTaskMiscUnitTest, BgtaskNotificationReport_Interface_001, TestSize.Level2)
+{
+    ScopedBgtaskNotificationCapture capture;
+    auto subscriber = std::make_shared<TaskNotificationSubscriber>();
+    subscriber->ReportNotificationState(1001, "liveViewCapsule", true);
+    ASSERT_EQ(g_bgtaskNotificationEvents.size(), 1u);
+    EXPECT_EQ(g_bgtaskNotificationEvents[0].payload.value("uid", ""), "1001");
+    EXPECT_EQ(g_bgtaskNotificationEvents[0].payload.value("notificationType", ""), "liveViewCapsule");
+    EXPECT_TRUE(g_bgtaskNotificationEvents[0].payload.value("isStart", false));
+}
+
+/**
+ * @tc.name: BgtaskNotificationReport_Interface_002
+ * @tc.desc: test ReportNotificationState with stop event.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(BgTaskMiscUnitTest, BgtaskNotificationReport_Interface_002, TestSize.Level2)
+{
+    ScopedBgtaskNotificationCapture capture;
+    auto subscriber = std::make_shared<TaskNotificationSubscriber>();
+    subscriber->ReportNotificationState(1001, "normal", false);
+    ASSERT_EQ(g_bgtaskNotificationEvents.size(), 1u);
+    EXPECT_EQ(g_bgtaskNotificationEvents[0].payload.value("notificationType", ""), "normal");
+    EXPECT_FALSE(g_bgtaskNotificationEvents[0].payload.value("isStart", true));
+}
+
+/**
+ * @tc.name: BgtaskNotificationReport_Interface_003
+ * @tc.desc: test ReportNotificationState with null report function.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(BgTaskMiscUnitTest, BgtaskNotificationReport_Interface_003, TestSize.Level2)
+{
+    auto original = TaskNotificationSubscriber::reportDataFunc_;
+    g_bgtaskNotificationEvents.clear();
+    TaskNotificationSubscriber::reportDataFunc_ = nullptr;
+    auto subscriber = std::make_shared<TaskNotificationSubscriber>();
+    subscriber->ReportNotificationState(1001, "normal", true);
+    EXPECT_TRUE(g_bgtaskNotificationEvents.empty());
+    TaskNotificationSubscriber::reportDataFunc_ = original;
+}
+
+/**
+ * @tc.name: BgtaskNotificationReport_001
+ * @tc.desc: test OnConsumed with live view capsule notification.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(BgTaskMiscUnitTest, BgtaskNotificationReport_001, TestSize.Level2)
+{
+    ScopedBgtaskNotificationCapture capture;
+    PrepareContinuousTaskForUid(1001);
+    auto subscriber = std::make_shared<TaskNotificationSubscriber>();
+    auto sortingMap = std::make_shared<Notification::NotificationSortingMap>();
+    auto notification = BuildBgtaskNotification(1001, 1001, "app_label",
+        Notification::NotificationContent::Type::LIVE_VIEW, 1);
+    subscriber->OnConsumed(notification, sortingMap);
+    ASSERT_EQ(g_bgtaskNotificationEvents.size(), 1u);
+    EXPECT_EQ(g_bgtaskNotificationEvents[0].payload.value("notificationType", ""), "liveViewCapsule");
+    EXPECT_TRUE(g_bgtaskNotificationEvents[0].payload.value("isStart", false));
+    EXPECT_EQ(g_bgtaskNotificationEvents[0].payload.value("uid", ""), "1001");
+}
+
+/**
+ * @tc.name: BgtaskNotificationReport_002
+ * @tc.desc: test OnConsumed with live view and local live view notifications.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(BgTaskMiscUnitTest, BgtaskNotificationReport_002, TestSize.Level2)
+{
+    ScopedBgtaskNotificationCapture capture;
+    PrepareContinuousTaskForUid(1001);
+    auto subscriber = std::make_shared<TaskNotificationSubscriber>();
+    auto sortingMap = std::make_shared<Notification::NotificationSortingMap>();
+    auto appNotification = BuildBgtaskNotification(1001, 1001, "app_label",
+        Notification::NotificationContent::Type::LIVE_VIEW, 0);
+    subscriber->OnConsumed(appNotification, sortingMap);
+    ASSERT_EQ(g_bgtaskNotificationEvents.size(), 1u);
+    EXPECT_EQ(g_bgtaskNotificationEvents[0].payload.value("notificationType", ""), "liveView");
+
+    g_bgtaskNotificationEvents.clear();
+    auto serviceNotification = BuildBgtaskNotification(BGTASKMGR_UID, 1001, "bgmode_1001_ability_1_1",
+        Notification::NotificationContent::Type::LOCAL_LIVE_VIEW, 0);
+    subscriber->OnConsumed(serviceNotification, sortingMap);
+    ASSERT_EQ(g_bgtaskNotificationEvents.size(), 1u);
+    EXPECT_EQ(g_bgtaskNotificationEvents[0].payload.value("notificationType", ""), "liveView");
+    EXPECT_EQ(g_bgtaskNotificationEvents[0].payload.value("uid", ""), "1001");
+}
+
+/**
+ * @tc.name: BgtaskNotificationReport_003
+ * @tc.desc: test OnConsumed with normal notification.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(BgTaskMiscUnitTest, BgtaskNotificationReport_003, TestSize.Level2)
+{
+    ScopedBgtaskNotificationCapture capture;
+    PrepareContinuousTaskForUid(1001);
+    auto subscriber = std::make_shared<TaskNotificationSubscriber>();
+    auto sortingMap = std::make_shared<Notification::NotificationSortingMap>();
+    auto notification = BuildBgtaskNotification(1001, 1001, "app_label",
+        Notification::NotificationContent::Type::BASIC_TEXT, 0);
+    subscriber->OnConsumed(notification, sortingMap);
+    ASSERT_EQ(g_bgtaskNotificationEvents.size(), 1u);
+    EXPECT_EQ(g_bgtaskNotificationEvents[0].payload.value("notificationType", ""), "normal");
+}
+
+/**
+ * @tc.name: BgtaskNotificationReport_004
+ * @tc.desc: test no notification event without notification callback.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(BgTaskMiscUnitTest, BgtaskNotificationReport_004, TestSize.Level2)
+{
+    ScopedBgtaskNotificationCapture capture;
+    PrepareContinuousTaskForUid(1001);
+    EXPECT_TRUE(g_bgtaskNotificationEvents.empty());
+}
+
+/**
+ * @tc.name: BgtaskNotificationReport_005
+ * @tc.desc: test notification event payload contains all required fields.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(BgTaskMiscUnitTest, BgtaskNotificationReport_005, TestSize.Level2)
+{
+    ScopedBgtaskNotificationCapture capture;
+    PrepareContinuousTaskForUid(1001);
+    auto subscriber = std::make_shared<TaskNotificationSubscriber>();
+    auto sortingMap = std::make_shared<Notification::NotificationSortingMap>();
+    auto notification = BuildBgtaskNotification(1001, 1001, "app_label",
+        Notification::NotificationContent::Type::BASIC_TEXT, 0);
+    subscriber->OnConsumed(notification, sortingMap);
+    ASSERT_EQ(g_bgtaskNotificationEvents.size(), 1u);
+    auto payload = g_bgtaskNotificationEvents[0].payload;
+    EXPECT_TRUE(payload.contains("uid"));
+    EXPECT_TRUE(payload.contains("notificationType"));
+    EXPECT_TRUE(payload.contains("isStart"));
+}
+
+/**
+ * @tc.name: BgtaskNotificationReport_006
+ * @tc.desc: test OnConsumed reports start state.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(BgTaskMiscUnitTest, BgtaskNotificationReport_006, TestSize.Level2)
+{
+    ScopedBgtaskNotificationCapture capture;
+    PrepareContinuousTaskForUid(1001);
+    auto subscriber = std::make_shared<TaskNotificationSubscriber>();
+    auto sortingMap = std::make_shared<Notification::NotificationSortingMap>();
+    auto notification = BuildBgtaskNotification(1001, 1001, "app_label",
+        Notification::NotificationContent::Type::BASIC_TEXT, 0);
+    subscriber->OnConsumed(notification, sortingMap);
+    ASSERT_EQ(g_bgtaskNotificationEvents.size(), 1u);
+    EXPECT_TRUE(g_bgtaskNotificationEvents[0].payload.value("isStart", false));
+}
+
+/**
+ * @tc.name: BgtaskNotificationReport_007
+ * @tc.desc: test OnCanceled reports stop state.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(BgTaskMiscUnitTest, BgtaskNotificationReport_007, TestSize.Level2)
+{
+    ScopedBgtaskNotificationCapture capture;
+    PrepareContinuousTaskForUid(1001);
+    auto subscriber = std::make_shared<TaskNotificationSubscriber>();
+    auto sortingMap = std::make_shared<Notification::NotificationSortingMap>();
+    auto notification = BuildBgtaskNotification(1001, 1001, "app_label",
+        Notification::NotificationContent::Type::BASIC_TEXT, 0);
+    subscriber->OnCanceled(notification, sortingMap, 1);
+    ASSERT_EQ(g_bgtaskNotificationEvents.size(), 1u);
+    EXPECT_FALSE(g_bgtaskNotificationEvents[0].payload.value("isStart", true));
+}
+
+/**
+ * @tc.name: BgtaskNotificationReport_008
+ * @tc.desc: test no event for app without continuous task.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(BgTaskMiscUnitTest, BgtaskNotificationReport_008, TestSize.Level2)
+{
+    ScopedBgtaskNotificationCapture capture;
+    PrepareContinuousTaskForUid(1001);
+    auto subscriber = std::make_shared<TaskNotificationSubscriber>();
+    auto sortingMap = std::make_shared<Notification::NotificationSortingMap>();
+    auto notification = BuildBgtaskNotification(2002, 2002, "app_label",
+        Notification::NotificationContent::Type::BASIC_TEXT, 0);
+    subscriber->OnConsumed(notification, sortingMap);
+    EXPECT_TRUE(g_bgtaskNotificationEvents.empty());
+}
+
+/**
+ * @tc.name: BgtaskNotificationReport_009
+ * @tc.desc: test multiple notification callbacks report multiple events.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(BgTaskMiscUnitTest, BgtaskNotificationReport_009, TestSize.Level2)
+{
+    ScopedBgtaskNotificationCapture capture;
+    PrepareContinuousTaskForUid(1001);
+    auto subscriber = std::make_shared<TaskNotificationSubscriber>();
+    auto sortingMap = std::make_shared<Notification::NotificationSortingMap>();
+    auto first = BuildBgtaskNotification(1001, 1001, "app_label",
+        Notification::NotificationContent::Type::BASIC_TEXT, 0);
+    auto second = BuildBgtaskNotification(1001, 1001, "app_label",
+        Notification::NotificationContent::Type::BASIC_TEXT, 0);
+    subscriber->OnConsumed(first, sortingMap);
+    subscriber->OnConsumed(second, sortingMap);
+    EXPECT_EQ(g_bgtaskNotificationEvents.size(), 2u);
+}
+
+/**
+ * @tc.name: BgtaskNotificationReport_010
+ * @tc.desc: test invalid input and unavailable report function.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(BgTaskMiscUnitTest, BgtaskNotificationReport_010, TestSize.Level2)
+{
+    ScopedBgtaskNotificationCapture capture;
+    PrepareContinuousTaskForUid(1001);
+    auto subscriber = std::make_shared<TaskNotificationSubscriber>();
+    auto sortingMap = std::make_shared<Notification::NotificationSortingMap>();
+    subscriber->OnConsumed(nullptr, sortingMap);
+    subscriber->OnCanceled(nullptr, sortingMap, 1);
+    auto invalidUidNotification = BuildBgtaskNotification(0, 0, "app_label",
+        Notification::NotificationContent::Type::BASIC_TEXT, 0);
+    subscriber->OnConsumed(invalidUidNotification, sortingMap);
+
+    auto original = TaskNotificationSubscriber::reportDataFunc_;
+    TaskNotificationSubscriber::reportDataFunc_ = nullptr;
+    auto validNotification = BuildBgtaskNotification(1001, 1001, "app_label",
+        Notification::NotificationContent::Type::BASIC_TEXT, 0);
+    subscriber->OnConsumed(validNotification, sortingMap);
+    TaskNotificationSubscriber::reportDataFunc_ = original;
+    EXPECT_TRUE(g_bgtaskNotificationEvents.empty());
+}
+
+/**
+ * @tc.name: BgtaskNotificationReport_011
+ * @tc.desc: test OnBatchCanceled reports each valid notification and filters banner.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(BgTaskMiscUnitTest, BgtaskNotificationReport_011, TestSize.Level2)
+{
+    ScopedBgtaskNotificationCapture capture;
+    PrepareContinuousTaskForUid(1001);
+    auto subscriber = std::make_shared<TaskNotificationSubscriber>();
+    auto sortingMap = std::make_shared<Notification::NotificationSortingMap>();
+    std::vector<std::shared_ptr<Notification::Notification>> notifications;
+    notifications.push_back(BuildBgtaskNotification(1001, 1001, "app_label",
+        Notification::NotificationContent::Type::BASIC_TEXT, 0));
+    notifications.push_back(BuildBgtaskNotification(1001, 1001, "app_label",
+        Notification::NotificationContent::Type::BASIC_TEXT, 0));
+    notifications.push_back(BuildBgtaskNotification(1001, 1001, "bgbanner_100_0_bundle",
+        Notification::NotificationContent::Type::BASIC_TEXT, 0));
+    subscriber->OnBatchCanceled(notifications, sortingMap, 1);
+    EXPECT_EQ(g_bgtaskNotificationEvents.size(), 2u);
+    for (const auto &event : g_bgtaskNotificationEvents) {
+        EXPECT_FALSE(event.payload.value("isStart", true));
+    }
+}
+#endif
 }
 }

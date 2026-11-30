@@ -2778,6 +2778,30 @@ ErrCode BgContinuousTaskMgr::RemoveSubscriberInner(const sptr<IBackgroundTaskSub
     return ERR_OK;
 }
 
+ErrCode BgContinuousTaskMgr::HasContinuousTaskByUid(int32_t uid, bool &hasTask)
+{
+    hasTask = false;
+    if (uid <= 0) {
+        BGTASK_LOGE("invalid uid: %{public}d", uid);
+        return ERR_BGTASK_INVALID_PARAM;
+    }
+
+    auto checkTask = [this, uid, &hasTask]() {
+        for (const auto &task : continuousTaskInfosMap_) {
+            if (task.second != nullptr && task.second->uid_ == uid) {
+                hasTask = true;
+                return;
+            }
+        }
+    };
+    if (handler_ == nullptr) {
+        checkTask();
+        return ERR_OK;
+    }
+    handler_->PostSyncTask(checkTask, AppExecFwk::EventQueue::Priority::HIGH);
+    return ERR_OK;
+}
+
 ErrCode BgContinuousTaskMgr::GetContinuousTaskApps(std::vector<std::shared_ptr<ContinuousTaskCallbackInfo>> &list,
     int32_t uid)
 {

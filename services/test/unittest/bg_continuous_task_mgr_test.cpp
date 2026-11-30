@@ -4398,5 +4398,44 @@ HWTEST_F(BgContinuousTaskMgrTest, ContinuousTaskRecord_IsByStartContinuousTask_P
     EXPECT_TRUE(restored->ParseFromJson(root));
     EXPECT_FALSE(restored->isByStartContinuousTask_);
 }
+
+/**
+ * @tc.name: HasContinuousTaskByUid_001
+ * @tc.desc: test HasContinuousTaskByUid with existing and absent uid.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(BgContinuousTaskMgrTest, HasContinuousTaskByUid_001, TestSize.Level2)
+{
+    bgContinuousTaskMgr_->continuousTaskInfosMap_.clear();
+    auto record = std::make_shared<ContinuousTaskRecord>();
+    record->uid_ = 1001;
+    bgContinuousTaskMgr_->continuousTaskInfosMap_["1001_ability_1"] = record;
+
+    bool hasTask = false;
+    EXPECT_EQ(bgContinuousTaskMgr_->HasContinuousTaskByUid(1001, hasTask), ERR_OK);
+    EXPECT_TRUE(hasTask);
+
+    hasTask = true;
+    EXPECT_EQ(bgContinuousTaskMgr_->HasContinuousTaskByUid(2002, hasTask), ERR_OK);
+    EXPECT_FALSE(hasTask);
+    bgContinuousTaskMgr_->continuousTaskInfosMap_.clear();
+}
+
+/**
+ * @tc.name: HasContinuousTaskByUid_002
+ * @tc.desc: test HasContinuousTaskByUid with invalid uid.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(BgContinuousTaskMgrTest, HasContinuousTaskByUid_002, TestSize.Level2)
+{
+    bool hasTask = true;
+    EXPECT_EQ(bgContinuousTaskMgr_->HasContinuousTaskByUid(0, hasTask), ERR_BGTASK_INVALID_PARAM);
+    EXPECT_FALSE(hasTask);
+    hasTask = true;
+    EXPECT_EQ(bgContinuousTaskMgr_->HasContinuousTaskByUid(-1, hasTask), ERR_BGTASK_INVALID_PARAM);
+    EXPECT_FALSE(hasTask);
+}
 }  // namespace BackgroundTaskMgr
 }  // namespace OHOS

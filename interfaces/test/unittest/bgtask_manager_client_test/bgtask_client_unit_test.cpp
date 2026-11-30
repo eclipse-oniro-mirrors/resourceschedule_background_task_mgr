@@ -721,6 +721,8 @@ HWTEST_F(BgTaskClientUnitTest, ContinuousTaskCallbackInfo_001, TestSize.Level1)
     info2->SetCancelCallBackSelf(true);
     std::vector<uint32_t> renderPids {1};
     info2->SetRenderPids(renderPids);
+    std::vector<uint32_t> bgSubModes {1};
+    info2->SetBgSubModeIds(renderPids);
     Parcel parcel = Parcel();
     info2->Marshalling(parcel);
     sptr<ContinuousTaskCallbackInfo> info3 = sptr<ContinuousTaskCallbackInfo>(
@@ -746,6 +748,7 @@ HWTEST_F(BgTaskClientUnitTest, ContinuousTaskCallbackInfo_001, TestSize.Level1)
     EXPECT_EQ(info3->GetWantAgentAbilityName(), "wantAgentAbilityName");
     EXPECT_EQ(info3->IsCancelCallBackSelf(), true);
     EXPECT_EQ(info3->GetRenderPids().size(), 1);
+    EXPECT_EQ(info3->GetBgSubModeIds().size(), 1);
 }
 
 /**

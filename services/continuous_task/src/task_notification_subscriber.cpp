@@ -42,12 +42,17 @@ static constexpr uint32_t LABEL_BANNER_SIZE = 4;
 static constexpr char NAVIGATION[] = "NAVIGATION";
 static constexpr char PROGRESS[] = "PROGRESS";
 static constexpr int32_t CAPSULE_STATUS_ACTIVE = 1;
+static constexpr char LIVE_VIEW_CAPSULE_TYPE[] = "liveViewCapsule";
+static constexpr char LIVE_VIEW_TYPE[] = "liveView";
+static constexpr char NORMAL_NOTIFICATION_TYPE[] = "normal";
 }
 
 std::shared_ptr<BgContinuousTaskMgr> TaskNotificationSubscriber::continuousTaskMgr_
     = BgContinuousTaskMgr::GetInstance();
 
 std::shared_ptr<BgtaskDataMgr> TaskNotificationSubscriber::bgtaskDataMgr_ = BgtaskDataMgr::GetInstance();
+
+TaskNotificationSubscriber::ReportDataFunc TaskNotificationSubscriber::reportDataFunc_ = ReportDataInProcess;
 
 TaskNotificationSubscriber::TaskNotificationSubscriber() {}
 
@@ -66,6 +71,7 @@ void TaskNotificationSubscriber::OnCanceled(const std::shared_ptr<Notification::
         return;
     }
     const Notification::NotificationRequest &request = notification->GetNotificationRequest();
+    HandleNotificationState(request, false);
     auto notificationType = request.GetNotificationType();
     int32_t creatorUid = request.GetCreatorUid();
     if (creatorUid == continuousTaskMgr_->GetBgTaskUid()) {
@@ -99,6 +105,7 @@ void TaskNotificationSubscriber::OnConsumed(const std::shared_ptr<Notification::
     }
 
     const Notification::NotificationRequest &request = notification->GetNotificationRequest();
+    HandleNotificationState(request, true);
     int32_t creatorUid = request.GetCreatorUid();
     if (creatorUid == continuousTaskMgr_->GetBgTaskUid()) {
         return;
@@ -144,7 +151,98 @@ void TaskNotificationSubscriber::OnBadgeEnabledChanged(
     const sptr<Notification::EnabledNotificationCallbackData> &callbackData) {}
 
 void TaskNotificationSubscriber::OnBatchCanceled(const std::vector<std::shared_ptr<Notification::Notification>>
-    &requestList, const std::shared_ptr<Notification::NotificationSortingMap> &sortingMap, int32_t deleteReason) {}
+    &requestList, const std::shared_ptr<Notification::NotificationSortingMap> &sortingMap, int32_t deleteReason)
+{
+    for (const auto &notification : requestList) {
+        if (notification == nullptr) {
+            BGTASK_LOGW("notification is null in batch canceled");
+            continue;
+        }
+        HandleNotificationState(notification->GetNotificationRequest(), false);
+    }
+}
+
+void TaskNotificationSubscriber::HandleNotificationState(const Notification::NotificationRequest &request,
+    bool isStart)
+{
+    std::vector<std::string> labelSplits = StringSplit(request.GetLabel(), LABEL_SPLITER);
+    if (labelSplits.size() == LABEL_BANNER_SIZE &&
+        labelSplits[LABEL_BGMODE_PREFIX_POS] == BANNER_NOTIFICATION_PREFIX) {
+        return;
+    }
+
+    int32_t uid = ResolveAppUid(request);
+    if (uid <= 0) {
+        return;
+    }
+    if (!ShouldReportForUid(uid)) {
+        return;
+    }
+
+    std::string notificationType = ResolveNotificationType(request);
+    ReportNotificationState(uid, notificationType, isStart);
+}
+
+void TaskNotificationSubscriber::ReportNotificationState(int32_t uid, const std::string &notificationType,
+    bool isStart)
+{
+    if (reportDataFunc_ == nullptr) {
+        BGTASK_LOGE("report data func is null");
+        return;
+    }
+
+    nlohmann::json payload;
+    payload["uid"] = std::to_string(uid);
+    payload["notificationType"] = notificationType;
+    payload["isStart"] = isStart;
+    reportDataFunc_(ResourceSchedule::ResType::RES_TYPE_NOTIFY_CONTINUOUS_TASK_INFO,
+        ResourceSchedule::ResType::CONTINUOUS_TASK_NOTIFICATION_TYPE, payload);
+}
+
+std::string TaskNotificationSubscriber::ResolveNotificationType(const Notification::NotificationRequest &request)
+{
+    auto notificationType = request.GetNotificationType();
+    if (notificationType == Notification::NotificationContent::Type::LIVE_VIEW) {
+        std::string eventName = "";
+        int32_t capsuleStatus = 0;
+        GetLiveViewExtraInfo(request, eventName, capsuleStatus);
+        return capsuleStatus == CAPSULE_STATUS_ACTIVE ? LIVE_VIEW_CAPSULE_TYPE : LIVE_VIEW_TYPE;
+    }
+    if (notificationType == Notification::NotificationContent::Type::LOCAL_LIVE_VIEW ||
+        request.GetSlotType() == Notification::NotificationConstant::SlotType::LIVE_VIEW) {
+        return LIVE_VIEW_TYPE;
+    }
+    return NORMAL_NOTIFICATION_TYPE;
+}
+
+int32_t TaskNotificationSubscriber::ResolveAppUid(const Notification::NotificationRequest &request)
+{
+    int32_t creatorUid = request.GetCreatorUid();
+    int32_t uid = creatorUid;
+    if (continuousTaskMgr_ != nullptr && creatorUid == continuousTaskMgr_->GetBgTaskUid()) {
+        uid = request.GetOwnerUid();
+    }
+    if (uid <= 0) {
+        BGTASK_LOGE("invalid notification uid: %{public}d", uid);
+        return -1;
+    }
+    return uid;
+}
+
+bool TaskNotificationSubscriber::ShouldReportForUid(int32_t uid)
+{
+    if (continuousTaskMgr_ == nullptr) {
+        BGTASK_LOGE("continuous task mgr is null");
+        return false;
+    }
+    bool hasTask = false;
+    ErrCode ret = continuousTaskMgr_->HasContinuousTaskByUid(uid, hasTask);
+    if (ret != ERR_OK) {
+        BGTASK_LOGW("check continuous task by uid failed, ret: %{public}d", ret);
+        return false;
+    }
+    return hasTask;
+}
 
 std::vector<std::string> TaskNotificationSubscriber::StringSplit(const std::string &str, const char &delim)
 {

@@ -374,6 +374,7 @@ ohos_unittest("bgtask_misc_unit_test") {
     "ipc:ipc_single",
     "relational_store:native_rdb",
     "resource_management:global_resmgr",
+    "resource_schedule_service:resschedsvc",
     "safwk:system_ability_fwk",
     "samgr:samgr_proxy",
   ]

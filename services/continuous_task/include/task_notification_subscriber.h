@@ -16,7 +16,10 @@
 #ifndef FOUNDATION_RESOURCESCHEDULE_BACKGROUND_TASK_MGR_SERVICES_CONTINUOUS_TASK_INCLUDE_NOTIFICATION_SUBSCRIBER_H
 #define FOUNDATION_RESOURCESCHEDULE_BACKGROUND_TASK_MGR_SERVICES_CONTINUOUS_TASK_INCLUDE_NOTIFICATION_SUBSCRIBER_H
 
+#include <functional>
+
 #include "notification_helper.h"
+#include "nlohmann/json.hpp"
 #include "bgtask_data_mgr.h"
 
 namespace OHOS {
@@ -48,10 +51,17 @@ public:
         std::string &eventName, int32_t &capsuleStatus);
 private:
     std::vector<std::string> StringSplit(const std::string &str, const char &delim);
+    void HandleNotificationState(const Notification::NotificationRequest &request, bool isStart);
+    void ReportNotificationState(int32_t uid, const std::string &notificationType, bool isStart);
+    std::string ResolveNotificationType(const Notification::NotificationRequest &request);
+    int32_t ResolveAppUid(const Notification::NotificationRequest &request);
+    bool ShouldReportForUid(int32_t uid);
 
 private:
+    using ReportDataFunc = std::function<void(uint32_t, int64_t, const nlohmann::json&)>;
     static std::shared_ptr<BgContinuousTaskMgr> continuousTaskMgr_;
     static std::shared_ptr<BgtaskDataMgr> bgtaskDataMgr_;
+    static ReportDataFunc reportDataFunc_;
 };
 }  // namespace BackgroundTaskMgr
 }  // namespace OHOS

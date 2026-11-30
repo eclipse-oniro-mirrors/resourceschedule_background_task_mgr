@@ -255,10 +255,6 @@ public:
     
     std::vector<uint32_t> GetRenderPids() const;
 
-    void SetBgSubModeIds(const std::vector<uint32_t> &bgSubModeIds);
-
-    std::vector<uint32_t> GetBgSubModeIds() const;
-
     /**
      * @brief Marshals a purpose into a parcel.
      *
@@ -298,7 +294,6 @@ private:
     bool isStandby_ {false};
     bool isFromComponent_ {false};
     std::vector<uint32_t> renderPids_ {};
-    std::vector<uint32_t> bgSubModeIds_ {};
 };
 }  // namespace BackgroundTaskMgr
 }  // namespace OHOS

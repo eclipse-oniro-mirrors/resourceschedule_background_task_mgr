@@ -3010,7 +3010,6 @@ std::shared_ptr<ContinuousTaskCallbackInfo> BgContinuousTaskMgr::MakeCallbackInf
     callback->SetStandby(record->isStandby_);
     callback->SetFromComponent(record->isFromComponent_);
     callback->SetRenderPids(record->renderPids_);
-    callback->SetBgSubModeIds(record->bgSubModeIds_);
     return callback;
 }
 

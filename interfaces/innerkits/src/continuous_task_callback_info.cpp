@@ -240,16 +240,6 @@ std::vector<uint32_t> ContinuousTaskCallbackInfo::GetRenderPids() const
     return renderPids_;
 }
 
-void ContinuousTaskCallbackInfo::SetBgSubModeIds(const std::vector<uint32_t> &bgSubModeIds)
-{
-    bgSubModeIds_ = bgSubModeIds;
-}
-
-std::vector<uint32_t> ContinuousTaskCallbackInfo::GetBgSubModeIds() const
-{
-    return bgSubModeIds_;
-}
-
 bool ContinuousTaskCallbackInfo::Marshalling(Parcel &parcel) const
 {
     WRITE_PARCEL_WITH_RET(parcel, Uint32, typeId_, false);
@@ -282,7 +272,6 @@ bool ContinuousTaskCallbackInfo::Marshalling(Parcel &parcel) const
     WRITE_PARCEL_WITH_RET(parcel, Bool, isStandby_, false);
     WRITE_PARCEL_WITH_RET(parcel, Bool, isFromComponent_, false);
     WRITE_PARCEL_WITH_RET(parcel, UInt32Vector, renderPids_, false);
-    WRITE_PARCEL_WITH_RET(parcel, UInt32Vector, bgSubModeIds_, false);
     return true;
 }
 
@@ -333,7 +322,6 @@ bool ContinuousTaskCallbackInfo::ReadFromParcel(Parcel &parcel)
     READ_PARCEL_WITH_RET(parcel, Bool, isStandby_, false);
     READ_PARCEL_WITH_RET(parcel, Bool, isFromComponent_, false);
     READ_PARCEL_WITH_RET(parcel, UInt32Vector, (&renderPids_), false);
-    READ_PARCEL_WITH_RET(parcel, UInt32Vector, (&bgSubModeIds_), false);
     return true;
 }
 }  // namespace BackgroundTaskMgr

@@ -117,6 +117,7 @@ void BackgroundTaskObserver::MarshallingContinuousTaskCallbackInfo(
     payload["appIndex"] = continuousTaskCallbackInfo->GetAppIndex();
     payload["suspendState"] = continuousTaskCallbackInfo->GetSuspendState();
     payload["suspendReason"] = continuousTaskCallbackInfo->GetSuspendReason();
+    payload["backgroundSubModes"] = continuousTaskCallbackInfo->GetBackgroundSubModes();
 }
 
 void BackgroundTaskObserver::OnContinuousTaskStart(

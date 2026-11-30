@@ -722,7 +722,7 @@ HWTEST_F(BgTaskClientUnitTest, ContinuousTaskCallbackInfo_001, TestSize.Level1)
     std::vector<uint32_t> renderPids {1};
     info2->SetRenderPids(renderPids);
     std::vector<uint32_t> bgSubModes {1};
-    info2->SetBgSubModeIds(renderPids);
+    info2->SetBgSubModeIds(bgSubModes);
     Parcel parcel = Parcel();
     info2->Marshalling(parcel);
     sptr<ContinuousTaskCallbackInfo> info3 = sptr<ContinuousTaskCallbackInfo>(

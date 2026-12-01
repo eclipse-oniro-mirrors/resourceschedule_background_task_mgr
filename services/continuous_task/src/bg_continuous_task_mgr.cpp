@@ -943,7 +943,7 @@ bool BgContinuousTaskMgr::CheckRenderPids(int32_t uid, const std::vector<uint32_
     }
     for (const auto renderPid : renderPids) {
         auto findPid = [renderPid, uid](const auto &target) {
-            return renderPid == target.pid_ && uid == target.hostUid_;
+            return static_cast<int32_t>(renderPid) == target.pid_ && uid == target.hostUid_;
         };
         auto findPidIter = find_if(renderProcessInfo.begin(), renderProcessInfo.end(), findPid);
         if (findPidIter == renderProcessInfo.end()) {

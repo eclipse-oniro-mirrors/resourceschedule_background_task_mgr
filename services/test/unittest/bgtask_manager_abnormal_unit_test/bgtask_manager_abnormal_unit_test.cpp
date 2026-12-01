@@ -740,5 +740,143 @@ HWTEST_F(BgTaskManagerAbnormalUnitTest, UpdateDataTransferProgress_002, TestSize
     BgMockAtomicService(false);
     BgMockTokenType(0);
 }
+
+/**
+ * @tc.name: StartContinuousTask_001
+ * @tc.desc: test StartContinuousTask.
+ * @tc.type: FUNC
+ */
+HWTEST_F(BgTaskManagerAbnormalUnitTest, StartContinuousTask_001, TestSize.Level3)
+{
+    BgMockTokenType(1);
+    ContinuousTaskParam taskParam = ContinuousTaskParam();
+    taskParam.bgModeIds_.emplace_back(1);
+    BgMockAtomicService(true);
+    int continuousTaskId = -1;
+    auto ret = BackgroundTaskMgrService_->StartContinuousTask(taskParam, continuousTaskId);
+    EXPECT_EQ(ret, ERR_BGTASK_PERMISSION_DENIED);
+ 
+    BgMockAtomicService(false);
+    ret = BackgroundTaskMgrService_->StartContinuousTask(taskParam, continuousTaskId);
+    EXPECT_NE(ret, ERR_OK);
+    BgMockTokenType(0);
+}
+
+/**
+ * @tc.name: RequestSuspendDelay_001
+ * @tc.desc: test RequestSuspendDelay.
+ * @tc.type: FUNC
+ */
+HWTEST_F(BgTaskManagerAbnormalUnitTest, RequestSuspendDelay_001, TestSize.Level3)
+{
+    BgMockAtomicService(false);
+    DelaySuspendInfo delayInfo;
+    auto ret = BackgroundTaskMgrService_->RequestSuspendDelay("test", nullptr, delayInfo);
+    EXPECT_NE(ret, ERR_OK);
+}
+
+/**
+ * @tc.name: SubscribeBackgroundTaskNativeTokenNullSubscriber_001
+ * @tc.desc: native token caller subscribes with null subscriber,
+ *           token check passes and AddSubscriber rejects null subscriber.
+ * @tc.type: FUNC
+ */
+HWTEST_F(BgTaskManagerAbnormalUnitTest, SubscribeBackgroundTaskNativeTokenNullSubscriber_001, TestSize.Level3)
+{
+    // Given: calling token is native
+    BgMockTokenType(2);
+
+    // When: subscribe background task with null subscriber
+    auto ret = BackgroundTaskMgrService_->SubscribeBackgroundTask(nullptr, 0);
+
+    // Then: rejected by null subscriber check in BgContinuousTaskMgr
+    EXPECT_EQ(ret, ERR_BGTASK_SYS_NOT_READY);
+    BgMockTokenType(0);
+}
+
+/**
+ * @tc.name: UnsubscribeBackgroundTaskNativeTokenNullSubscriber_001
+ * @tc.desc: native token caller unsubscribes with null subscriber,
+ *           token check passes and RemoveSubscriber rejects null subscriber.
+ * @tc.type: FUNC
+ */
+HWTEST_F(BgTaskManagerAbnormalUnitTest, UnsubscribeBackgroundTaskNativeTokenNullSubscriber_001, TestSize.Level3)
+{
+    // Given: calling token is native
+    BgMockTokenType(2);
+
+    // When: unsubscribe background task with null subscriber
+    auto ret = BackgroundTaskMgrService_->UnsubscribeBackgroundTask(nullptr, 0);
+
+    // Then: rejected by null subscriber check in BgContinuousTaskMgr
+    EXPECT_EQ(ret, ERR_BGTASK_SYS_NOT_READY);
+    BgMockTokenType(0);
+}
+
+/**
+ * @tc.name: OnStopSetStateToNotStart_001
+ * @tc.desc: OnStop clears continuous task and resets service state to STATE_NOT_START.
+ * @tc.type: FUNC
+ */
+HWTEST_F(BgTaskManagerAbnormalUnitTest, OnStopSetStateToNotStart_001, TestSize.Level3)
+{
+    // Given: service state is running
+    BackgroundTaskMgrService_->state_ = ServiceRunningState::STATE_RUNNING;
+
+    // When: stop the service
+    BackgroundTaskMgrService_->OnStop();
+
+    // Then: service state is reset to not start
+    EXPECT_EQ(BackgroundTaskMgrService_->state_, ServiceRunningState::STATE_NOT_START);
+}
+
+/**
+ * @tc.name: SetReadySingleFlagPartialReady_001
+ * @tc.desc: SetReady with single ready flag only accumulates dependsReady_
+ *           and returns before service publish.
+ * @tc.type: FUNC
+ */
+HWTEST_F(BgTaskManagerAbnormalUnitTest, SetReadySingleFlagPartialReady_001, TestSize.Level3)
+{
+    // Given: no dependency is ready
+    BackgroundTaskMgrService_->dependsReady_ = 0;
+
+    // When: transient subsystem reports ready, then continuous subsystem reports ready
+    BackgroundTaskMgrService_->SetReady(ServiceReadyState::TRANSIENT_SERVICE_READY);
+    // Then: dependsReady_ accumulates transient flag only
+    EXPECT_EQ(BackgroundTaskMgrService_->dependsReady_, ServiceReadyState::TRANSIENT_SERVICE_READY);
+
+    // When: continuous subsystem reports ready
+    BackgroundTaskMgrService_->SetReady(ServiceReadyState::CONTINUOUS_SERVICE_READY);
+    // Then: dependsReady_ accumulates both flags, service is not published yet
+    EXPECT_EQ(BackgroundTaskMgrService_->dependsReady_,
+        ServiceReadyState::TRANSIENT_SERVICE_READY | ServiceReadyState::CONTINUOUS_SERVICE_READY);
+    EXPECT_EQ(BackgroundTaskMgrService_->state_, ServiceRunningState::STATE_NOT_START);
+
+    BackgroundTaskMgrService_->dependsReady_ = 0;
+}
+
+/**
+ * @tc.name: SetReadyAllReadyPublishFailStateNotStart_001
+ * @tc.desc: SetReady until all dependencies ready, publish fails
+ *           and service state keeps not start.
+ * @tc.type: FUNC
+ */
+HWTEST_F(BgTaskManagerAbnormalUnitTest, SetReadyAllReadyPublishFailStateNotStart_001, TestSize.Level3)
+{
+    // Given: no dependency is ready and publish always fails in mock
+    BackgroundTaskMgrService_->dependsReady_ = 0;
+
+    // When: all subsystems report ready one by one
+    BackgroundTaskMgrService_->SetReady(ServiceReadyState::TRANSIENT_SERVICE_READY);
+    BackgroundTaskMgrService_->SetReady(ServiceReadyState::CONTINUOUS_SERVICE_READY);
+    BackgroundTaskMgrService_->SetReady(ServiceReadyState::EFFICIENCY_RESOURCES_SERVICE_READY);
+
+    // Then: dependsReady_ reaches ALL_READY, publish failed and state keeps not start
+    EXPECT_EQ(BackgroundTaskMgrService_->dependsReady_, ServiceReadyState::ALL_READY);
+    EXPECT_EQ(BackgroundTaskMgrService_->state_, ServiceRunningState::STATE_NOT_START);
+
+    BackgroundTaskMgrService_->dependsReady_ = 0;
+}
 }  // namespace BackgroundTaskMgr
 }  // namespace OHOS

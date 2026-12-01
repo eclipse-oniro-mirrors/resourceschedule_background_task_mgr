@@ -1526,5 +1526,68 @@ HWTEST_F(BgTaskMiscUnitTest, BgtaskNotificationReport_011, TestSize.Level2)
     }
 }
 #endif
+
+/**
+ * @tc.name: RefreshSubNotification_001
+ * @tc.desc: test NotificationTools class.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(BgTaskMiscUnitTest, RefreshSubNotification_001, TestSize.Level2)
+{
+#ifdef DISTRIBUTED_NOTIFICATION_ENABLE
+    std::string appName = "appName";
+    std::string prompt = "test";
+    int32_t serviceUid = 1;
+    auto record = std::make_shared<ContinuousTaskRecord>();
+    record->abilityName_ = "abilityName";
+    record->uid_ = 1;
+    record->pid_ = 1;
+    record->abilityId_ = 1;
+    record->isByRequestObject_ = false;
+    record->continuousTaskId_ = 0;
+    record->bgModeIds_.push_back(3);
+    record->wantAgent_ = std::make_shared<AbilityRuntime::WantAgent::WantAgent>();
+    auto ret = NotificationTools::GetInstance()->RefreshSubNotification(appName,
+        prompt, serviceUid, record);
+    EXPECT_NE(ret, ERR_OK);
+
+    int32_t suspendAudioTaskTimes = record->GetSuspendAudioTaskTimes();
+    int32_t appIndex = record->GetAppIndex();
+    std::shared_ptr<ProgressInfo> progressInfo = record->GetProgressInfo();
+#endif
+}
+
+/**
+ * @tc.name: ContinuousTaskRecord_001
+ * @tc.desc: test ContinuousTaskRecord class.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(BgTaskMiscUnitTest, ContinuousTaskRecord_001, TestSize.Level2)
+{
+    auto record = std::make_shared<ContinuousTaskRecord>();
+    int32_t suspendAudioTaskTimes = record->GetSuspendAudioTaskTimes();
+    EXPECT_EQ(suspendAudioTaskTimes, 0);
+
+    int32_t appIndex = record->GetAppIndex();
+    EXPECT_EQ(appIndex, -1);
+
+    std::shared_ptr<ProgressInfo> progressInfo = record->GetProgressInfo();
+    EXPECT_EQ(progressInfo, nullptr);
+
+    std::vector<uint32_t> bgModes = {
+        BackgroundMode::DATA_TRANSFER,
+        BackgroundMode::LOCATION
+    };
+    std::vector<uint32_t> bgSubModes = {
+        BackgroundTaskSubmode::SUBMODE_CAR_KEY_NORMAL_NOTIFICATION,
+        BackgroundTaskSubmode::SUBMODE_NORMAL_NOTIFICATION
+    };
+
+    record->RemoveModeDataTransfer(bgModes, bgSubModes);
+    record->ResetModeDataTransfer();
+    EXPECT_EQ(record->bgModeIds_.size(), 1);
+}
 }
 }

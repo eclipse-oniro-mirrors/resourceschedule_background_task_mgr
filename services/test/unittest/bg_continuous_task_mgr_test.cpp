@@ -2419,6 +2419,18 @@ HWTEST_F(BgContinuousTaskMgrTest, OnBundleResourcesChanged_001, TestSize.Level1)
     record->bgSubModeIds_.push_back(BackgroundMode::DATA_TRANSFER);
     bgContinuousTaskMgr_->OnBundleResourcesChanged();
     EXPECT_FALSE(bgContinuousTaskMgr_->continuousTaskInfosMap_.empty());
+
+    bgContinuousTaskMgr_->bannerNotificationRecord_.clear();
+    std::shared_ptr<BannerNotificationRecord> bannerNotification1 = std::make_shared<BannerNotificationRecord>();
+    bannerNotification1->SetBundleName("bundleName");
+    bannerNotification1->SetUserId(0);
+    bannerNotification1->SetAuthResult(UserAuthResult::GRANTED_ONCE);
+    bannerNotification1->SetAppIndex(0);
+    bannerNotification1->SetUid(0);
+    std::string label = "default";
+    bgContinuousTaskMgr_->bannerNotificationRecord_.emplace(label, bannerNotification1);
+    bgContinuousTaskMgr_->OnBundleResourcesChanged();
+    EXPECT_FALSE(bgContinuousTaskMgr_->continuousTaskInfosMap_.empty());
 }
 
 /**
@@ -2503,6 +2515,10 @@ HWTEST_F(BgContinuousTaskMgrTest, SendNotificationByDeteTask_001, TestSize.Level
     std::set<std::string> taskKeys;
     EXPECT_EQ(bgContinuousTaskMgr_->SendNotificationByDeteTask(taskKeys), ERR_BGTASK_SYS_NOT_READY);
     bgContinuousTaskMgr_->isSysReady_.store(true);
+    EXPECT_EQ(bgContinuousTaskMgr_->SendNotificationByDeteTask(taskKeys), ERR_OK);
+    taskKeys.insert("key");
+    std::shared_ptr<ContinuousTaskRecord> record = std::make_shared<ContinuousTaskRecord>();
+    bgContinuousTaskMgr_->continuousTaskInfosMap_["key"] = record;
     EXPECT_EQ(bgContinuousTaskMgr_->SendNotificationByDeteTask(taskKeys), ERR_OK);
 }
 
@@ -4355,6 +4371,25 @@ HWTEST_F(BgContinuousTaskMgrTest, CancelBgTaskNotification_003, TestSize.Level1)
     bgContinuousTaskMgr_->SetLiveViewInfo(uid, true, "NAVIGATION");
     bgContinuousTaskMgr_->CancelBgTaskNotification(uid);
 
+    bgContinuousTaskMgr_->liveViewInfo_.clear();
+    bgContinuousTaskMgr_->continuousTaskInfosMap_.clear();
+
+    int32_t uid2 = 1;
+    bgContinuousTaskMgr_->HandleReportAdjustEvent(uid2);
+
+    bgContinuousTaskMgr_->continuousTaskInfosMap_["key"] = nullptr;
+    bgContinuousTaskMgr_->HandleReportAdjustEvent(uid2);
+
+    bgContinuousTaskMgr_->continuousTaskInfosMap_.clear();
+    std::shared_ptr<ContinuousTaskRecord> record2 = std::make_shared<ContinuousTaskRecord>();
+    record2->uid_ = 1;
+    record2->bgModeIds_ = {
+        BackgroundMode::USB_CONNECTION
+    };
+    bgContinuousTaskMgr_->continuousTaskInfosMap_["key"] = record2;
+    bgContinuousTaskMgr_->HandleReportAdjustEvent(uid2);
+    bgContinuousTaskMgr_->ReportTaskAdjustEventByUid(uid2);
+
     // notificationId cancelled, but subNotificationId NOT cancelled (isByStartContinuousTask_=false)
     EXPECT_EQ(record->notificationId_, -1);
     EXPECT_EQ(record->subNotificationId_, 200);
@@ -4436,6 +4471,392 @@ HWTEST_F(BgContinuousTaskMgrTest, HasContinuousTaskByUid_002, TestSize.Level2)
     hasTask = true;
     EXPECT_EQ(bgContinuousTaskMgr_->HasContinuousTaskByUid(-1, hasTask), ERR_BGTASK_INVALID_PARAM);
     EXPECT_FALSE(hasTask);
+}
+
+/**
+ * @tc.name: CheckTaskAuthResult_001
+ * @tc.desc: test CheckTaskAuthResult when sys is not ready and auth record not applied.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(BgContinuousTaskMgrTest, CheckTaskAuthResult_001, TestSize.Level1)
+{
+    // Given: manager is not ready
+    bgContinuousTaskMgr_->isSysReady_.store(false);
+    // When: check task auth result
+    auto ret = bgContinuousTaskMgr_->CheckTaskAuthResult("bundleName", 100, 0);
+    // Then: return sys not ready
+    EXPECT_EQ(ret, ERR_BGTASK_SYS_NOT_READY);
+
+    // Given: manager is ready but no banner notification record applied
+    bgContinuousTaskMgr_->isSysReady_.store(true);
+    bgContinuousTaskMgr_->bannerNotificationRecord_.clear();
+    // When: check task auth result
+    ret = bgContinuousTaskMgr_->CheckTaskAuthResult("bundleName", 100, 0);
+    // Then: return not apply auth record
+    EXPECT_EQ(ret, ERR_BGTASK_CONTINUOUS_NOT_APPLY_AUTH_RECORD);
+}
+
+/**
+ * @tc.name: CheckTaskAuthResult_002
+ * @tc.desc: test CheckTaskAuthResult with granted, denied and mismatched auth record.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(BgContinuousTaskMgrTest, CheckTaskAuthResult_002, TestSize.Level1)
+{
+    // Given: manager is ready and a granted auth record exists
+    bgContinuousTaskMgr_->isSysReady_.store(true);
+    bgContinuousTaskMgr_->bannerNotificationRecord_.clear();
+    std::shared_ptr<BannerNotificationRecord> bannerNotification = std::make_shared<BannerNotificationRecord>();
+    bannerNotification->SetBundleName("bundleName");
+    bannerNotification->SetUserId(100);
+    bannerNotification->SetAppIndex(0);
+    bannerNotification->SetAuthResult(UserAuthResult::GRANTED_ALWAYS);
+    bgContinuousTaskMgr_->bannerNotificationRecord_.emplace("default", bannerNotification);
+
+    // When: check auth result of the granted record
+    auto ret = bgContinuousTaskMgr_->CheckTaskAuthResult("bundleName", 100, 0);
+    // Then: auth result is ok
+    EXPECT_EQ(ret, ERR_OK);
+
+    // When: check auth result of a mismatched appIndex
+    ret = bgContinuousTaskMgr_->CheckTaskAuthResult("bundleName", 100, 1);
+    // Then: return not apply auth record
+    EXPECT_EQ(ret, ERR_BGTASK_CONTINUOUS_NOT_APPLY_AUTH_RECORD);
+
+    // Given: auth record is denied
+    bannerNotification->SetAuthResult(UserAuthResult::DENIED);
+    // When: check auth result of the denied record
+    ret = bgContinuousTaskMgr_->CheckTaskAuthResult("bundleName", 100, 0);
+    // Then: auth is not permitted
+    EXPECT_EQ(ret, ERR_BGTASK_CONTINUOUS_AUTH_NOT_PERMITTED);
+
+    // Given: no auth record exists
+    bgContinuousTaskMgr_->bannerNotificationRecord_.clear();
+    // When: check auth result without record
+    ret = bgContinuousTaskMgr_->CheckTaskAuthResult("bundleName", 100, 0);
+    // Then: return not apply auth record
+    EXPECT_EQ(ret, ERR_BGTASK_CONTINUOUS_NOT_APPLY_AUTH_RECORD);
+}
+
+/**
+ * @tc.name: HandleAuthExpiredCallbackDeath_001
+ * @tc.desc: test HandleAuthExpiredCallbackDeath with not ready, null remote and matched callback.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(BgContinuousTaskMgrTest, HandleAuthExpiredCallbackDeath_001, TestSize.Level2)
+{
+    sptr<TestExpiredCallbackStub> expiredCallbackStub = sptr<TestExpiredCallbackStub>(new TestExpiredCallbackStub());
+    sptr<ExpiredCallbackProxy> proxy = sptr<ExpiredCallbackProxy>(
+        new ExpiredCallbackProxy(expiredCallbackStub->AsObject()));
+    bgContinuousTaskMgr_->expiredCallbackMap_.clear();
+    bgContinuousTaskMgr_->bannerNotificationRecord_.clear();
+    bgContinuousTaskMgr_->expiredCallbackMap_["default"] = proxy;
+    std::shared_ptr<BannerNotificationRecord> bannerNotification = std::make_shared<BannerNotificationRecord>();
+    bannerNotification->SetNotificationId(1);
+    bgContinuousTaskMgr_->bannerNotificationRecord_.emplace("default", bannerNotification);
+
+    // Given: manager is not ready
+    bgContinuousTaskMgr_->isSysReady_.store(false);
+    // When: handle expired callback death
+    bgContinuousTaskMgr_->HandleAuthExpiredCallbackDeath(proxy->AsObject());
+    // Then: expired callback and auth record are kept
+    EXPECT_EQ(bgContinuousTaskMgr_->expiredCallbackMap_.size(), 1);
+    EXPECT_EQ(bgContinuousTaskMgr_->bannerNotificationRecord_.size(), 1);
+
+    // Given: manager is ready and remote is null
+    bgContinuousTaskMgr_->isSysReady_.store(true);
+    // When: handle expired callback death with null remote
+    bgContinuousTaskMgr_->HandleAuthExpiredCallbackDeath(nullptr);
+    // Then: expired callback and auth record are kept
+    EXPECT_EQ(bgContinuousTaskMgr_->expiredCallbackMap_.size(), 1);
+    EXPECT_EQ(bgContinuousTaskMgr_->bannerNotificationRecord_.size(), 1);
+
+    // When: handle expired callback death with matched remote
+    bgContinuousTaskMgr_->HandleAuthExpiredCallbackDeath(proxy->AsObject());
+    // Then: expired callback and auth record are both removed
+    EXPECT_TRUE(bgContinuousTaskMgr_->expiredCallbackMap_.empty());
+    EXPECT_TRUE(bgContinuousTaskMgr_->bannerNotificationRecord_.empty());
+}
+
+class RecordingExpiredCallbackStub : public ExpiredCallbackStub {
+public:
+    ErrCode OnExpired() override { return ERR_OK; }
+    ErrCode OnExpiredAuth(int32_t authResult) override
+    {
+        lastAuthResult_ = authResult;
+        called_ = true;
+        return ERR_OK;
+    }
+    int32_t lastAuthResult_ = -1;
+    bool called_ = false;
+};
+
+/**
+ * @tc.name: RequestAuthFromUserInner_001
+ * @tc.desc: test RequestAuthFromUserInner with CheckAuthParam forward branches.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(BgContinuousTaskMgrTest, RequestAuthFromUserInner_001, TestSize.Level2)
+{
+    // Given: an auth request record and a recording callback
+    std::shared_ptr<ContinuousTaskRecord> record = std::make_shared<ContinuousTaskRecord>();
+    record->bundleName_ = "bundleName";
+    record->userId_ = 100;
+    record->appIndex_ = 0;
+    record->uid_ = 12100;
+    sptr<RecordingExpiredCallbackStub> recordingStub =
+        sptr<RecordingExpiredCallbackStub>(new RecordingExpiredCallbackStub());
+    sptr<ExpiredCallbackProxy> proxy = sptr<ExpiredCallbackProxy>(
+        new ExpiredCallbackProxy(recordingStub->AsObject()));
+    int32_t notificationId = -1;
+    bgContinuousTaskMgr_->expiredCallbackMap_.clear();
+    bgContinuousTaskMgr_->bannerNotificationRecord_.clear();
+
+    // Given: callback is already registered in expired callback map
+    bgContinuousTaskMgr_->expiredCallbackMap_["default"] = proxy;
+    // When: request auth from user with the same callback
+    auto ret = bgContinuousTaskMgr_->RequestAuthFromUserInner(record, proxy, notificationId,
+        API_VERSION_REQUEST_SPECIAL_USER_AUTH);
+    // Then: return callback exists
+    EXPECT_EQ(ret, ERR_BGTASK_CONTINUOUS_CALLBACK_EXISTS);
+
+    // Given: an existsing auth record with module.json not deployed special type
+    bgContinuousTaskMgr_->expiredCallbackMap_.clear();
+    std::shared_ptr<BannerNotificationRecord> bannerNotification = std::make_shared<BannerNotificationRecord>();
+    bannerNotification->SetBundleName("bundleName");
+    bannerNotification->SetUserId(100);
+    bannerNotification->SetAppIndex(0);
+    bannerNotification->SetAuthResult(UserAuthResult::NOT_SUPPORTED);
+    bgContinuousTaskMgr_->bannerNotificationRecord_.emplace("default", bannerNotification);
+    // When: request auth from user again
+    ret = bgContinuousTaskMgr_->RequestAuthFromUserInner(record, proxy, notificationId,
+        API_VERSION_REQUEST_SPECIAL_USER_AUTH);
+    // Then: return not deploy special scenario processing
+    EXPECT_EQ(ret, ERR_BGTASK_CONTINUOUS_NOT_DEPLOY_SPECIAL_SCENARIO_PROCESSING);
+
+    // Given: the existsing auth record is granted always
+    bannerNotification->SetAuthResult(UserAuthResult::GRANTED_ALWAYS);
+    // When: request auth from user again
+    ret = bgContinuousTaskMgr_->RequestAuthFromUserInner(record, proxy, notificationId,
+        API_VERSION_REQUEST_SPECIAL_USER_AUTH);
+    // Then: auth result is directly triggered via callback
+    EXPECT_EQ(ret, ERR_BGTASK_CONTINUOUS_TRIGGER_CALLBACK);
+    EXPECT_TRUE(recordingStub->called_);
+    EXPECT_EQ(recordingStub->lastAuthResult_, static_cast<int32_t>(UserAuthResult::GRANTED_ALWAYS));
+
+    // Given: the existsing auth record is not determined and banner notification may exist
+    bannerNotification->SetAuthResult(UserAuthResult::NOT_DETERMINED);
+    // When: request auth from user again
+    ret = bgContinuousTaskMgr_->RequestAuthFromUserInner(record, proxy, notificationId,
+        API_VERSION_REQUEST_SPECIAL_USER_AUTH);
+    // Then: return banner notification exist or authorized
+    EXPECT_EQ(ret, ERR_BGTASK_CONTINUOUS_BANNER_NOTIFICATION_EXIST_OR_AUTHORIZED);
+
+    // Clean up
+    bgContinuousTaskMgr_->bannerNotificationRecord_.clear();
+}
+
+/**
+ * @tc.name: RequestAuthFromUserInner_002
+ * @tc.desc: test RequestAuthFromUserInner with dialog api version and module.json not deployed.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(BgContinuousTaskMgrTest, RequestAuthFromUserInner_002, TestSize.Level2)
+{
+    // Given: an auth request record and a fresh recording callback, no auth record exists
+    std::shared_ptr<ContinuousTaskRecord> record = std::make_shared<ContinuousTaskRecord>();
+    record->bundleName_ = "bundleName";
+    record->userId_ = 100;
+    record->appIndex_ = 0;
+    record->uid_ = 12100;
+    sptr<RecordingExpiredCallbackStub> recordingStub =
+        sptr<RecordingExpiredCallbackStub>(new RecordingExpiredCallbackStub());
+    sptr<ExpiredCallbackProxy> proxy = sptr<ExpiredCallbackProxy>(
+        new ExpiredCallbackProxy(recordingStub->AsObject()));
+    int32_t notificationId = -1;
+    bgContinuousTaskMgr_->expiredCallbackMap_.clear();
+    bgContinuousTaskMgr_->bannerNotificationRecord_.clear();
+
+    // When: request auth from user with dialog api version (mock CheckApplySpecial returns false)
+    auto ret = bgContinuousTaskMgr_->RequestAuthFromUserInner(record, proxy, notificationId,
+        API_VERSION_REQUEST_SPECIAL_USER_AUTH_BY_DIALOG);
+    // Then: app is not supported and callback receives NOT_SUPPORTED auth result
+    EXPECT_EQ(ret, ERR_BGTASK_CONTINUOUS_NOT_DEPLOY_SPECIAL_SCENARIO_PROCESSING);
+    EXPECT_TRUE(recordingStub->called_);
+    EXPECT_EQ(recordingStub->lastAuthResult_, static_cast<int32_t>(UserAuthResult::NOT_SUPPORTED));
+    // Then: notificationId is assigned with record uid before the module.json check
+    EXPECT_EQ(notificationId, 12100);
+    // Then: neither callback nor auth record is registered
+    EXPECT_TRUE(bgContinuousTaskMgr_->expiredCallbackMap_.empty());
+    EXPECT_TRUE(bgContinuousTaskMgr_->bannerNotificationRecord_.empty());
+}
+
+/**
+ * @tc.name: RequestAuthFromUserInner_003
+ * @tc.desc: test RequestAuthFromUserInner with banner notification content build fail.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(BgContinuousTaskMgrTest, RequestAuthFromUserInner_003, TestSize.Level2)
+{
+    // Given: an auth request record and a fresh callback, no auth record exists
+    std::shared_ptr<ContinuousTaskRecord> record = std::make_shared<ContinuousTaskRecord>();
+    record->bundleName_ = "bundleName";
+    record->userId_ = 100;
+    record->appIndex_ = 0;
+    record->uid_ = 12100;
+    sptr<RecordingExpiredCallbackStub> recordingStub =
+        sptr<RecordingExpiredCallbackStub>(new RecordingExpiredCallbackStub());
+    sptr<ExpiredCallbackProxy> proxy = sptr<ExpiredCallbackProxy>(
+        new ExpiredCallbackProxy(recordingStub->AsObject()));
+    int32_t notificationId = -1;
+    bgContinuousTaskMgr_->expiredCallbackMap_.clear();
+    bgContinuousTaskMgr_->bannerNotificationRecord_.clear();
+
+    // When: request auth from user with api version 22 (mock GetMainAbilityLabel returns "label",
+    // mock bundle info has no hap module resource, so banner notification content build fails)
+    auto ret = bgContinuousTaskMgr_->RequestAuthFromUserInner(record, proxy, notificationId,
+        API_VERSION_REQUEST_SPECIAL_USER_AUTH);
+    // Then: return banner notification build fail
+    EXPECT_EQ(ret, ERR_BGTASK_CONTINUOUS_BANNER_NOTIFICATION_FAIL);
+    // Then: app name is filled by CheckAuthParam before banner notification build
+    EXPECT_EQ(record->appName_, "label");
+    // Then: neither callback nor auth record is registered
+    EXPECT_TRUE(bgContinuousTaskMgr_->expiredCallbackMap_.empty());
+    EXPECT_TRUE(bgContinuousTaskMgr_->bannerNotificationRecord_.empty());
+}
+
+/**
+ * @tc.name: SendNotification_001
+ * @tc.desc: test SendNotification with empty sub notification text, text verify fail and normal publish.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(BgContinuousTaskMgrTest, SendNotification_001, TestSize.Level2)
+{
+    int32_t uid = 900;
+    bgContinuousTaskMgr_->liveViewInfo_.clear();
+
+    // Given: a sub record whose notification text is suppressed by live view
+    std::shared_ptr<ContinuousTaskRecord> subRecord = std::make_shared<ContinuousTaskRecord>();
+    subRecord->uid_ = uid;
+    subRecord->isByStartContinuousTask_ = true;
+    subRecord->progressInfo_ = std::make_shared<ProgressInfo>();
+    subRecord->progressInfo_->SetTitle("test");
+    subRecord->bgModeIds_ = {BackgroundMode::DATA_TRANSFER};
+    std::shared_ptr<ContinuousTaskRecord> record = std::make_shared<ContinuousTaskRecord>();
+    std::string notificationText {""};
+
+    // Given: PROGRESS live view is active, CheckNotificationText returns ERR_OK with empty text
+    bgContinuousTaskMgr_->SetLiveViewInfo(uid, true, "PROGRESS");
+    // When: send sub notification with empty suppressed text
+    auto ret = bgContinuousTaskMgr_->SendNotification(subRecord, record, "Entry", true);
+    // Then: sub notification is skipped with ERR_OK
+    EXPECT_EQ(ret, ERR_OK);
+
+    // Given: live view is cancelled and continuous task text is cleared
+    bgContinuousTaskMgr_->liveViewInfo_.clear();
+    bgContinuousTaskMgr_->continuousTaskText_.clear();
+    // When: send main notification but notification text verify fails
+    ret = bgContinuousTaskMgr_->SendNotification(subRecord, record, "Entry", false);
+    // Then: verify failure is forwarded
+    EXPECT_EQ(ret, ERR_BGTASK_NOTIFICATION_VERIFY_FAILED);
+
+    // Given: continuous task text is restored
+    std::fill_n(std::back_inserter(bgContinuousTaskMgr_->continuousTaskText_), PROMPT_NUMS, "bgmode_test");
+    // When: send main notification and sub notification in normal case
+    ret = bgContinuousTaskMgr_->SendNotification(subRecord, record, "Entry", false);
+    EXPECT_EQ(ret, ERR_OK);
+    ret = bgContinuousTaskMgr_->SendNotification(subRecord, record, "Entry", true);
+    EXPECT_EQ(ret, ERR_OK);
+
+    bgContinuousTaskMgr_->liveViewInfo_.clear();
+}
+
+/**
+ * @tc.name: SendLiveViewAndOtherNotification_001
+ * @tc.desc: test SendLiveViewAndOtherNotification with empty prompt, empty appName and active live view.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(BgContinuousTaskMgrTest, SendLiveViewAndOtherNotification_001, TestSize.Level2)
+{
+    int32_t uid = 901;
+    bgContinuousTaskMgr_->liveViewInfo_.clear();
+    bgContinuousTaskMgr_->cachedBundleInfos_.clear();
+
+    // Given: a continuous task record with live view progress info
+    std::shared_ptr<ContinuousTaskRecord> record = std::make_shared<ContinuousTaskRecord>();
+    record->uid_ = uid;
+    record->isByStartContinuousTask_ = true;
+    record->progressInfo_ = std::make_shared<ProgressInfo>();
+    record->progressInfo_->SetTitle("test");
+    record->bgModeIds_ = {BackgroundMode::DATA_TRANSFER};
+
+    // Given: continuous task text is empty
+    bgContinuousTaskMgr_->continuousTaskText_.clear();
+    // When: send live view and other notification
+    auto ret = bgContinuousTaskMgr_->SendLiveViewAndOtherNotification(record);
+    // Then: return notification verify failed
+    EXPECT_EQ(ret, ERR_BGTASK_NOTIFICATION_VERIFY_FAILED);
+
+    // Given: continuous task text is restored but uid is not in cached bundle infos
+    std::fill_n(std::back_inserter(bgContinuousTaskMgr_->continuousTaskText_), PROMPT_NUMS, "bgmode_test");
+    ret = bgContinuousTaskMgr_->SendLiveViewAndOtherNotification(record);
+    // Then: return notification verify failed due to empty appName
+    EXPECT_EQ(ret, ERR_BGTASK_NOTIFICATION_VERIFY_FAILED);
+
+    // Given: cached bundle info provides appName and live view is already publishing
+    CachedBundleInfo info = CachedBundleInfo();
+    info.appName_ = "Entry";
+    bgContinuousTaskMgr_->cachedBundleInfos_.emplace(uid, info);
+    bgContinuousTaskMgr_->SetLiveViewInfo(uid, true, "PROGRESS");
+    // When: send live view and other notification while live view is active
+    ret = bgContinuousTaskMgr_->SendLiveViewAndOtherNotification(record);
+    // Then: notification already published by live view, return OK directly
+    EXPECT_EQ(ret, ERR_OK);
+
+    bgContinuousTaskMgr_->liveViewInfo_.clear();
+    bgContinuousTaskMgr_->cachedBundleInfos_.clear();
+}
+
+/**
+ * @tc.name: SendLiveViewAndOtherNotification_002
+ * @tc.desc: test SendLiveViewAndOtherNotification full path with main and sub notification published.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(BgContinuousTaskMgrTest, SendLiveViewAndOtherNotification_002, TestSize.Level2)
+{
+    int32_t uid = 902;
+    bgContinuousTaskMgr_->liveViewInfo_.clear();
+    bgContinuousTaskMgr_->cachedBundleInfos_.clear();
+
+    // Given: a continuous task record with DATA_TRANSFER and LOCATION modes, no live view active
+    std::shared_ptr<ContinuousTaskRecord> record = std::make_shared<ContinuousTaskRecord>();
+    record->uid_ = uid;
+    record->isByStartContinuousTask_ = true;
+    record->progressInfo_ = std::make_shared<ProgressInfo>();
+    record->progressInfo_->SetTitle("test");
+    record->bgModeIds_ = {BackgroundMode::DATA_TRANSFER, BackgroundMode::LOCATION};
+
+    // Given: cached bundle info provides non-empty appName
+    CachedBundleInfo info = CachedBundleInfo();
+    info.appName_ = "Entry";
+    bgContinuousTaskMgr_->cachedBundleInfos_.emplace(uid, info);
+
+    // When: send live view and other notification, main notification for DATA_TRANSFER
+    // and sub notification for LOCATION are both published
+    auto ret = bgContinuousTaskMgr_->SendLiveViewAndOtherNotification(record);
+    // Then: both notifications are sent successfully
+    EXPECT_EQ(ret, ERR_OK);
+
+    bgContinuousTaskMgr_->cachedBundleInfos_.clear();
 }
 }  // namespace BackgroundTaskMgr
 }  // namespace OHOS

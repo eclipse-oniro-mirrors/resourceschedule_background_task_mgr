@@ -3644,9 +3644,9 @@ void BgContinuousTaskMgr::ReportHisysEventTaskUpdate(const std::shared_ptr<Conti
             "UIABILITY_IDENTITY", continuousTaskInfo->GetAbilityId());
         return;
     }
-    int32_t appState = appOnForeground_.find(continuousTaskInfo->GetUid()) != appOnForeground_.emd() ?
+    int32_t appState = appOnForeground_.find(continuousTaskInfo->GetUid()) != appOnForeground_.end() ?
         static_cast<int32_t>(AppExecFwk::ApplicationState::APP_STATE_FOREGROUND) :
-        static_cast<int32_t>(AppExecFwk::ApplicationState::APP_STATE_FOREGROUND)
+        static_cast<int32_t>(AppExecFwk::ApplicationState::APP_STATE_BACKGROUND)
      HiSysEventWrite(HiviewDFX::HiSysEvent::Domain::BACKGROUND_TASK, "CONTINUOUS_TASK_APPLY",
         HiviewDFX::HiSysEvent::EventType::STATISTIC, "APP_UID", continuousTaskInfo->GetUid(),
         "APP_PID", continuousTaskInfo->GetPid(), "APP_NAME", continuousTaskInfo->GetBundleName(),

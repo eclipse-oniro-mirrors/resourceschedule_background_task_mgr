@@ -3631,18 +3631,46 @@ void BgContinuousTaskMgr::NotifySubscribersTaskActive(
     }
 }
 
+void BgContinuousTaskMgr::ReportHisysEventTaskUpdate(const std::shared_ptr<ContinuousTaskRecord> &continuousTaskInfo)
+{
+    uint32_t addBgMode = continuousTaskInfo->addBgModes_;
+    continuousTaskInfo->addBgModes_ = 0;
+    if (addBgMode == 0) {
+        HiSysEventWrite(HiviewDFX::HiSysEvent::Domain::BACKGROUND_TASK, "CONTINUOUS_TASK_APPLY",
+            HiviewDFX::HiSysEvent::EventType::STATISTIC, "APP_UID", continuousTaskInfo->GetUid(),
+            "APP_PID", continuousTaskInfo->GetPid(), "APP_NAME", continuousTaskInfo->GetBundleName(),
+            "ABILITY", continuousTaskInfo->GetAbilityName(),
+            "BGMODE", GetModeNumByTypeIds(continuousTaskInfo->bgModeIds_),
+            "UIABILITY_IDENTITY", continuousTaskInfo->GetAbilityId());
+        return;
+    }
+    int32_t appState = appOnForeground_.find(continuousTaskInfo->GetUid()) != appOnForeground_.emd() ?
+        static_cast<int32_t>(AppExecFwk::ApplicationState::APP_STATE_FOREGROUND) :
+        static_cast<int32_t>(AppExecFwk::ApplicationState::APP_STATE_FOREGROUND)
+     HiSysEventWrite(HiviewDFX::HiSysEvent::Domain::BACKGROUND_TASK, "CONTINUOUS_TASK_APPLY",
+        HiviewDFX::HiSysEvent::EventType::STATISTIC, "APP_UID", continuousTaskInfo->GetUid(),
+        "APP_PID", continuousTaskInfo->GetPid(), "APP_NAME", continuousTaskInfo->GetBundleName(),
+        "ABILITY", continuousTaskInfo->GetAbilityName(),
+        "BGMODE", GetModeNumByTypeIds(continuousTaskInfo->bgModeIds_),
+        "UIABILITY_IDENTITY", continuousTaskInfo->GetAbilityId(),
+        "ADD_BGMODE", addBgMode,
+        "APP_STATE", appState);
+}
+
 void BgContinuousTaskMgr::ReportHisysEvent(ContinuousTaskEventTriggerType changeEventType,
     const std::shared_ptr<ContinuousTaskRecord> &continuousTaskInfo)
 {
     switch (changeEventType) {
         case ContinuousTaskEventTriggerType::TASK_START:
-        case ContinuousTaskEventTriggerType::TASK_UPDATE:
             HiSysEventWrite(HiviewDFX::HiSysEvent::Domain::BACKGROUND_TASK, "CONTINUOUS_TASK_APPLY",
                 HiviewDFX::HiSysEvent::EventType::STATISTIC, "APP_UID", continuousTaskInfo->GetUid(),
                 "APP_PID", continuousTaskInfo->GetPid(), "APP_NAME", continuousTaskInfo->GetBundleName(),
                 "ABILITY", continuousTaskInfo->GetAbilityName(),
                 "BGMODE", GetModeNumByTypeIds(continuousTaskInfo->bgModeIds_),
                 "UIABILITY_IDENTITY", continuousTaskInfo->GetAbilityId());
+            break;
+        case ContinuousTaskEventTriggerType::TASK_UPDATE:
+            ReportHisysEventTaskUpdate(continuousTaskInfo);
             break;
         case ContinuousTaskEventTriggerType::TASK_CANCEL:
             HiSysEventWrite(HiviewDFX::HiSysEvent::Domain::BACKGROUND_TASK, "CONTINUOUS_TASK_CANCEL",

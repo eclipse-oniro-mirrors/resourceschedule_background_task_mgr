@@ -104,7 +104,12 @@
           }
         ],
         "test": [
-          "//foundation/resourceschedule/background_task_mgr:test_background_task_mgr_all"
+          "//foundation/resourceschedule/background_task_mgr:test_background_task_mgr_all",
+          "//foundation/resourceschedule/background_task_mgr/test/fuzztest/bgtaskavsessionnotifyupdatenotification_fuzzer:fuzztest",
+          "//foundation/resourceschedule/background_task_mgr/test/fuzztest/bgtaskgetallcontinuoustasks_fuzzer:fuzztest",
+          "//foundation/resourceschedule/background_task_mgr/test/fuzztest/bgtaskgetallefficiencyresources_fuzzer:fuzztest",
+          "//foundation/resourceschedule/background_task_mgr/test/fuzztest/bgtaskgetalltransienttasks_fuzzer:fuzztest",
+          "//foundation/resourceschedule/background_task_mgr/test/fuzztest/bgtasksetbackgroundtaskstate_fuzzer:fuzztest"
         ]
       }
     }

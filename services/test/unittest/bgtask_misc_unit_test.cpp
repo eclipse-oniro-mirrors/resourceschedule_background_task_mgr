@@ -54,7 +54,6 @@
 #include "watchdog.h"
 #include "int_wrapper.h"
 #include "common_utils.h"
-#include "res_type.h"
 #ifdef GAME_PRE_LAUNCH_ENABLE
 #include "game_pre_launch_mgr.h"
 #endif

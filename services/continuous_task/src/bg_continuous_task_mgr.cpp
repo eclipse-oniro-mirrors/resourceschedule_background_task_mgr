@@ -1263,6 +1263,7 @@ ErrCode BgContinuousTaskMgr::UpdateTaskNotification(std::shared_ptr<ContinuousTa
 {
     auto oldModes = record->bgModeIds_;
     auto oldSubModes = record->bgSubModeIds_;
+    record->addBgModes_ = 0;
     std::string mainAbilityLabel = GetMainAbilityLabel(record->bundleName_, record->userId_);
     if (mainAbilityLabel == "") {
         BGTASK_LOGE("uid: %{public}d get main ability label or notification text fail.", record->uid_);
@@ -1272,6 +1273,7 @@ ErrCode BgContinuousTaskMgr::UpdateTaskNotification(std::shared_ptr<ContinuousTa
         record->bgModeId_ = taskParam->bgModeId_;
         record->bgModeIds_ = taskParam->bgModeIds_;
         record->bgSubModeIds_ = taskParam->bgSubModeIds_;
+        record->addBgModes_ = CommonUtils::GetAddedModeNum(oldModes, taskParam->bgModeIds_);
     }
     record->wantAgent_ = taskParam->wantAgent_;
     if (record->wantAgent_ != nullptr && record->wantAgent_->GetPendingWant() != nullptr) {
@@ -1597,6 +1599,7 @@ ErrCode BgContinuousTaskMgr::UpdateBackgroundRunningInner(const std::string &tas
         }
     }
     continuousTaskRecord->bgModeIds_ = taskParam->bgModeIds_;
+    continuousTaskRecord->addBgModes_ = CommonUtils::GetAddedModeNum(oldModes, taskParam->bgModeIds_);
     continuousTaskRecord->isBatchApi_ = taskParam->isBatchApi_;
 
     // old and new task hava mode: DATA_TRANSFER, not update notification

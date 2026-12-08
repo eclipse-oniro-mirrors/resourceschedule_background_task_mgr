@@ -279,6 +279,7 @@ private:
     void NotifySubscribersTaskActive(const std::shared_ptr<ContinuousTaskCallbackInfo> &continuousTaskCallbackInfo);
     void ReportHisysEvent(ContinuousTaskEventTriggerType changeEventType,
         const std::shared_ptr<ContinuousTaskRecord> &continuousTaskInfo);
+    void ReportHisysEventTaskUpdate(const std::shared_ptr<ContinuousTaskRecord> &continuousTaskInfo);
     bool CanNotifyHap(const std::shared_ptr<SubscriberInfo> subscriberInfo,
         const std::shared_ptr<ContinuousTaskCallbackInfo> &callbackInfo);
     bool IsExistCallback(int32_t uid, uint32_t type);

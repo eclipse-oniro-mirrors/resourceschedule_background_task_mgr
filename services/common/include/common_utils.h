@@ -62,6 +62,8 @@ public:
     static bool CheckStrToNum(const std::string &value);
     static void SortMode(std::vector<uint32_t> &bgModeIds);
     static bool CheckBlockMode(const std::vector<uint32_t> &applyBgModeIds, uint32_t blockMode);
+    static uint32_t GetAddedModeNum(const std::vector<uint32_t> &oldBgModeIds,
+        const std::vector<uint32_t> &newBgModeIds);
 
 public:
     static constexpr int32_t jsonFormat_ = 4;

@@ -119,5 +119,17 @@ bool CommonUtils::CheckBlockMode(const std::vector<uint32_t> &applyBgModeIds, ui
     }
     return false;
 }
+
+uint32_t CommonUtils::GetAddedModeNum(const std::vector<uint32_t> &oldBgModeIds,
+    const std::vector<uint32_t> &newBgModeIds)
+{
+    uint32_t addedModeNum = 0;
+    for (auto mode : newBgModeIds) {
+        if (std::find(oldBgModeIds.begin(), oldBgModeIds.end(), mode) == oldBgModeIds.end()) {
+            addedModeNum |= (1 << (mode - 1));
+        }
+    }
+    return addedModeNum;
+}
 }  // namespace SuspendManager
 }  // namespace OHOS

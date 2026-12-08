@@ -1263,6 +1263,7 @@ ErrCode BgContinuousTaskMgr::UpdateTaskNotification(std::shared_ptr<ContinuousTa
 {
     auto oldModes = record->bgModeIds_;
     auto oldSubModes = record->bgSubModeIds_;
+    record->addBgModes_ = 0;
     std::string mainAbilityLabel = GetMainAbilityLabel(record->bundleName_, record->userId_);
     if (mainAbilityLabel == "") {
         BGTASK_LOGE("uid: %{public}d get main ability label or notification text fail.", record->uid_);
@@ -1272,6 +1273,7 @@ ErrCode BgContinuousTaskMgr::UpdateTaskNotification(std::shared_ptr<ContinuousTa
         record->bgModeId_ = taskParam->bgModeId_;
         record->bgModeIds_ = taskParam->bgModeIds_;
         record->bgSubModeIds_ = taskParam->bgSubModeIds_;
+        record->addBgModes_ = CommonUtils::GetAddedModeNum(oldModes, taskParam->bgModeIds_);
     }
     record->wantAgent_ = taskParam->wantAgent_;
     if (record->wantAgent_ != nullptr && record->wantAgent_->GetPendingWant() != nullptr) {
@@ -1597,6 +1599,7 @@ ErrCode BgContinuousTaskMgr::UpdateBackgroundRunningInner(const std::string &tas
         }
     }
     continuousTaskRecord->bgModeIds_ = taskParam->bgModeIds_;
+    continuousTaskRecord->addBgModes_ = CommonUtils::GetAddedModeNum(oldModes, taskParam->bgModeIds_);
     continuousTaskRecord->isBatchApi_ = taskParam->isBatchApi_;
 
     // old and new task hava mode: DATA_TRANSFER, not update notification
@@ -3631,18 +3634,46 @@ void BgContinuousTaskMgr::NotifySubscribersTaskActive(
     }
 }
 
+void BgContinuousTaskMgr::ReportHisysEventTaskUpdate(const std::shared_ptr<ContinuousTaskRecord> &continuousTaskInfo)
+{
+    uint32_t addBgMode = continuousTaskInfo->addBgModes_;
+    continuousTaskInfo->addBgModes_ = 0;
+    if (addBgMode == 0) {
+        HiSysEventWrite(HiviewDFX::HiSysEvent::Domain::BACKGROUND_TASK, "CONTINUOUS_TASK_APPLY",
+            HiviewDFX::HiSysEvent::EventType::STATISTIC, "APP_UID", continuousTaskInfo->GetUid(),
+            "APP_PID", continuousTaskInfo->GetPid(), "APP_NAME", continuousTaskInfo->GetBundleName(),
+            "ABILITY", continuousTaskInfo->GetAbilityName(),
+            "BGMODE", GetModeNumByTypeIds(continuousTaskInfo->bgModeIds_),
+            "UIABILITY_IDENTITY", continuousTaskInfo->GetAbilityId());
+        return;
+    }
+    int32_t appState = appOnForeground_.find(continuousTaskInfo->GetUid()) != appOnForeground_.end() ?
+        static_cast<int32_t>(AppExecFwk::ApplicationState::APP_STATE_FOREGROUND) :
+        static_cast<int32_t>(AppExecFwk::ApplicationState::APP_STATE_BACKGROUND);
+    HiSysEventWrite(HiviewDFX::HiSysEvent::Domain::BACKGROUND_TASK, "CONTINUOUS_TASK_APPLY",
+        HiviewDFX::HiSysEvent::EventType::STATISTIC, "APP_UID", continuousTaskInfo->GetUid(),
+        "APP_PID", continuousTaskInfo->GetPid(), "APP_NAME", continuousTaskInfo->GetBundleName(),
+        "ABILITY", continuousTaskInfo->GetAbilityName(),
+        "BGMODE", GetModeNumByTypeIds(continuousTaskInfo->bgModeIds_),
+        "UIABILITY_IDENTITY", continuousTaskInfo->GetAbilityId(),
+        "ADD_BGMODE", addBgMode,
+        "APP_STATE", appState);
+}
+
 void BgContinuousTaskMgr::ReportHisysEvent(ContinuousTaskEventTriggerType changeEventType,
     const std::shared_ptr<ContinuousTaskRecord> &continuousTaskInfo)
 {
     switch (changeEventType) {
         case ContinuousTaskEventTriggerType::TASK_START:
-        case ContinuousTaskEventTriggerType::TASK_UPDATE:
             HiSysEventWrite(HiviewDFX::HiSysEvent::Domain::BACKGROUND_TASK, "CONTINUOUS_TASK_APPLY",
                 HiviewDFX::HiSysEvent::EventType::STATISTIC, "APP_UID", continuousTaskInfo->GetUid(),
                 "APP_PID", continuousTaskInfo->GetPid(), "APP_NAME", continuousTaskInfo->GetBundleName(),
                 "ABILITY", continuousTaskInfo->GetAbilityName(),
                 "BGMODE", GetModeNumByTypeIds(continuousTaskInfo->bgModeIds_),
                 "UIABILITY_IDENTITY", continuousTaskInfo->GetAbilityId());
+            break;
+        case ContinuousTaskEventTriggerType::TASK_UPDATE:
+            ReportHisysEventTaskUpdate(continuousTaskInfo);
             break;
         case ContinuousTaskEventTriggerType::TASK_CANCEL:
             HiSysEventWrite(HiviewDFX::HiSysEvent::Domain::BACKGROUND_TASK, "CONTINUOUS_TASK_CANCEL",

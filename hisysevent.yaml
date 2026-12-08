@@ -36,6 +36,8 @@ CONTINUOUS_TASK_APPLY:
   ABILITY: {type: STRING, desc: package ability}
   BGMODE: {type: INT32, desc: task background mode}
   UIABILITY_IDENTITY: {type: INT32, desc: ability identity}
+  ADD_BGMODE: {type: INT32, desc: add new mode}
+  APP_STATE: {type: INT32, desc: app state}
 
 CONTINUOUS_TASK_CANCEL:
   __BASE: {type: STATISTIC, level: MINOR, tag: PowerStats, desc: cancel continuous task}

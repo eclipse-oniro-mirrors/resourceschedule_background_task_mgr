@@ -123,6 +123,8 @@ private:
     bool isFromComponent_ {false};
     bool isByStartContinuousTask_ {false};
     std::vector<uint32_t> renderPids_ {};
+    // 任务更新时新增的后台任务类型，仅用于大数据打点，不持久化
+    uint32_t addBgModes_ {0};
 
     friend class BgContinuousTaskMgr;
     friend class NotificationTools;

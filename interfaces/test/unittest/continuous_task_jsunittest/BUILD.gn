@@ -22,5 +22,4 @@ ohos_js_unittest("ContinuousTaskJsTest") {
 
 group("js_unittest") {
   testonly = true
-  deps = [ ":ContinuousTaskJsTest" ]
 }

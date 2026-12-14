@@ -4005,7 +4005,7 @@ void BgContinuousTaskMgr::OnAddSystemAbility(int32_t systemAbilityId, const std:
         BGTASK_LOGI("ans service first ready, no need to resend notification");
         return;
     }
-    auto task = [weak = weak_from_this(), mode]() {
+    auto task = [weak = weak_from_this()]() {
         auto self = weak.lock();
         if (self) {
             self->ResendNotificationByAnsRestartInner();

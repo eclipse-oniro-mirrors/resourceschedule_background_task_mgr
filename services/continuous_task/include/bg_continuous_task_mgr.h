@@ -151,6 +151,7 @@ public:
         int32_t uid, int32_t subReason, int32_t mode, const std::string &key, bool isStandby = false);
     void SuspendContinuousAudioTask(int32_t uid);
     void ActiveContinuousTask(int32_t uid, int32_t pid, const std::string &key, bool isStandby = false);
+    void OnAddSystemAbility(int32_t systemAbilityId, const std::string& deviceId);
     void OnRemoveSystemAbility(int32_t systemAbilityId, const std::string& deviceId);
     void OnBannerNotificationActionButtonClick(const int32_t buttonType, const int32_t uid,
         const std::string &label);
@@ -295,7 +296,8 @@ private:
     bool CheckPermissionForInner(const sptr<ContinuousTaskParamForInner> &taskParam, int32_t callingUid);
     ErrCode AllowApplyContinuousTaskByRequestObject(const std::shared_ptr<ContinuousTaskRecord> record);
     ErrCode AllowApplyContinuousTask(const std::shared_ptr<ContinuousTaskRecord> record);
-    ErrCode SendLiveViewAndOtherNotification(std::shared_ptr<ContinuousTaskRecord> record);
+    ErrCode SendLiveViewAndOtherNotification(std::shared_ptr<ContinuousTaskRecord> record,
+        bool isSendSub = false);
     std::shared_ptr<ContinuousTaskRecord> CreateSubRecordForLiveView(
         const std::shared_ptr<ContinuousTaskRecord> &record);
     ErrCode SendNotification(const std::shared_ptr<ContinuousTaskRecord> subRecord,
@@ -352,6 +354,7 @@ private:
     ErrCode UpdateNotificationForAllDtMode(const std::vector<uint32_t> &oldModes,
         std::shared_ptr<ContinuousTaskRecord> record, const std::vector<uint32_t> &newModes,
         const std::vector<uint32_t> &newSubModes);
+    void ResendNotificationByAnsRestartInner();
 
 #ifdef HAS_OS_ACCOUNT_CAR
     void ClearBgOsAccountTaskInCar();
@@ -366,6 +369,7 @@ private:
     void HisysEventRequestAuth(const std::shared_ptr<BannerNotificationRecord> authRecord);
 private:
     std::atomic<bool> isSysReady_ {false};
+    std::atomic<bool> notificationServiceDied_ {false};
     int32_t bgTaskUid_ {-1};
     std::shared_ptr<AppExecFwk::EventHandler> handler_ {nullptr};
     std::unordered_map<std::string, std::shared_ptr<ContinuousTaskRecord>> continuousTaskInfosMap_ {};

@@ -78,6 +78,7 @@ void BackgroundTaskMgrService::OnStart()
     AddSystemAbilityListener(RES_SCHED_SYS_ABILITY_ID);
     AddSystemAbilityListener(AVSESSION_SERVICE_ID);
     AddSystemAbilityListener(USB_SYSTEM_ABILITY_ID);
+    AddSystemAbilityListener(ADVANCED_NOTIFICATION_SERVICE_ABILITY_ID);
 }
 
 void BackgroundTaskMgrService::SetReady(uint32_t flag)
@@ -122,6 +123,7 @@ void BackgroundTaskMgrService::OnAddSystemAbility(int32_t systemAbilityId, const
 {
     BgTaskHiTraceChain traceChain(__func__);
     DelayedSingleton<BgEfficiencyResourcesMgr>::GetInstance()->OnAddSystemAbility(systemAbilityId, deviceId);
+    BgContinuousTaskMgr::GetInstance()->OnAddSystemAbility(systemAbilityId, deviceId);
 }
 
 void BackgroundTaskMgrService::OnRemoveSystemAbility(int32_t systemAbilityId, const std::string& deviceId)

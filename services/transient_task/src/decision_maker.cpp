@@ -49,7 +49,7 @@ void DecisionMaker::OnProcessStateChanged(const AppExecFwk::ProcessData &process
     bool isForeground = processData.state == AppExecFwk::AppProcessState::APP_STATE_FOREGROUND ||
         processData.state == AppExecFwk::AppProcessState::APP_STATE_FOCUS;
     bool isBackground = processData.state == AppExecFwk::AppProcessState::APP_STATE_BACKGROUND;
-    BGTASK_LOGI("pid: %{public}d, state: %{public}d", processData.pid, processData.state);
+    BGTASK_LOGD("pid: %{public}d, state: %{public}d", processData.pid, processData.state);
     UpdateForegroundUidPidMap(processData.uid, processData.pid, isForeground);
     if (isForeground || isBackground) {
         HandleStateChange(processData.bundleName, processData.uid, isForeground, isBackground);

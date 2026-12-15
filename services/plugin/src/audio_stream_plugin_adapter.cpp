@@ -76,12 +76,12 @@ void AudioStreamPluginAdapter::RendererStateChange(const nlohmann::json& payload
     if (rendererState == AudioStandard::RendererState::RENDERER_RUNNING) {
         auto recorderInfo = std::make_shared<AudioInfo>(uid, sessionId);
         if (BgtaskDataMgr::GetInstance()->AddAudioPlayerInfo(recorderInfo)) {
-            BGTASK_LOGI("uid: %{public}d, sessionId: %{public}d is play audio.", uid, sessionId);
+            BGTASK_LOGD("uid: %{public}d, sessionId: %{public}d is play audio.", uid, sessionId);
             BgContinuousTaskMgr::GetInstance()->NotifyAudioStart(uid);
         }
     } else {
         BgtaskDataMgr::GetInstance()->RemoveAudioPlayerInfo(uid, sessionId);
-        BGTASK_LOGI("uid: %{public}d, sessionId: %{public}d is not play audio.", uid, sessionId);
+        BGTASK_LOGD("uid: %{public}d, sessionId: %{public}d is not play audio.", uid, sessionId);
     }
 }
 

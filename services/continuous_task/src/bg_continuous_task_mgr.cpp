@@ -3992,6 +3992,45 @@ void BgContinuousTaskMgr::PostRemoveTaskByMode(uint32_t mode)
     handler_->PostTask(task);
 }
 
+void BgContinuousTaskMgr::OnAddSystemAbility(int32_t systemAbilityId, const std::string& deviceId)
+{
+    if (!isSysReady_.load()) {
+        BGTASK_LOGW("manager is not ready");
+        return;
+    }
+    if (systemAbilityId != ADVANCED_NOTIFICATION_SERVICE_ABILITY_ID) {
+        return;
+    }
+    auto task = [weak = weak_from_this()]() {
+        auto self = weak.lock();
+        if (self) {
+            self->ResendNotificationByAnsRestartInner();
+        }
+    };
+    handler_->PostTask(task);
+}
+
+void BgContinuousTaskMgr::ResendNotificationByAnsRestartInner()
+{
+    for (auto &task : continuousTaskInfosMap_) {
+        auto record = task.second;
+        if (record == nullptr) {
+            continue;
+        }
+        if (CommonUtils::CheckExistMode(record->bgModeIds_, BackgroundMode::DATA_TRANSFER)) {
+            if (record->bgModeIds_.size() <= 1) {
+                // 跳过单独的数据传输或没有任务
+                continue;
+            }
+            SendLiveViewAndOtherNotification(record, true);
+        } else {
+            // 不含数据传输的普通通知
+            SendContinuousTaskNotification(record);
+        }
+    }
+    RefreshAuthRecord();
+}
+
 void BgContinuousTaskMgr::OnRemoveSystemAbility(int32_t systemAbilityId, const std::string& deviceId)
 {
     if (!isSysReady_.load()) {
@@ -4071,7 +4110,8 @@ std::shared_ptr<ContinuousTaskRecord> BgContinuousTaskMgr::CreateSubRecordForLiv
     return subRecord;
 }
 
-ErrCode BgContinuousTaskMgr::SendLiveViewAndOtherNotification(std::shared_ptr<ContinuousTaskRecord> record)
+ErrCode BgContinuousTaskMgr::SendLiveViewAndOtherNotification(std::shared_ptr<ContinuousTaskRecord> record,
+    bool isSendSub)
 {
     if (continuousTaskText_.empty()) {
         BGTASK_LOGE("get notification prompt info failed, continuousTaskText_ is empty");
@@ -4090,9 +4130,12 @@ ErrCode BgContinuousTaskMgr::SendLiveViewAndOtherNotification(std::shared_ptr<Co
         return ERR_OK;
     }
     std::shared_ptr<ContinuousTaskRecord> subRecord = CreateSubRecordForLiveView(record);
-    ErrCode ret = SendNotification(subRecord, record, appName, false);
-    if (ret != ERR_OK) {
-        return ret;
+    ErrCode ret = ERR_OK;
+    if (!isSendSub) {
+        ret = SendNotification(subRecord, record, appName, false);
+        if (ret != ERR_OK) {
+            return ret;
+        }
     }
     subRecord->bgModeIds_.clear();
     for (size_t index = 0; index < record->bgModeIds_.size(); index++) {

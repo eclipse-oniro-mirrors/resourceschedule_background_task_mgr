@@ -369,7 +369,6 @@ private:
     void HisysEventRequestAuth(const std::shared_ptr<BannerNotificationRecord> authRecord);
 private:
     std::atomic<bool> isSysReady_ {false};
-    std::atomic<bool> notificationServiceDied_ {false};
     int32_t bgTaskUid_ {-1};
     std::shared_ptr<AppExecFwk::EventHandler> handler_ {nullptr};
     std::unordered_map<std::string, std::shared_ptr<ContinuousTaskRecord>> continuousTaskInfosMap_ {};

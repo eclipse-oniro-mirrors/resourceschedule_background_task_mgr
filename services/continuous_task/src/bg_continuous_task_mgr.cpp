@@ -4001,10 +4001,6 @@ void BgContinuousTaskMgr::OnAddSystemAbility(int32_t systemAbilityId, const std:
     if (systemAbilityId != ADVANCED_NOTIFICATION_SERVICE_ABILITY_ID) {
         return;
     }
-    if (!notificationServiceDied_.exchange(false)) {
-        BGTASK_LOGI("ans service first ready, no need to resend notification");
-        return;
-    }
     auto task = [weak = weak_from_this()]() {
         auto self = weak.lock();
         if (self) {
@@ -4056,9 +4052,6 @@ void BgContinuousTaskMgr::OnRemoveSystemAbility(int32_t systemAbilityId, const s
             break;
         case USB_SYSTEM_ABILITY_ID:
             BgtaskDataMgr::GetInstance()->ClearAudioUsbDeviceInfo();
-            break;
-        case ADVANCED_NOTIFICATION_SERVICE_ABILITY_ID:
-            notificationServiceDied_.store(true);
             break;
         default:
             break;

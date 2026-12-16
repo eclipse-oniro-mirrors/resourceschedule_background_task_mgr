@@ -834,9 +834,11 @@ ErrCode BgContinuousTaskMgr::AllowUseSpecial(const std::shared_ptr<ContinuousTas
 {
     if (!DelayedSingleton<BgtaskConfig>::GetInstance()->IsSpecialExemptedQuatoApp(record->bundleName_)) {
         if (!CheckSpecialScenarioACLPermission(record->callingTokenId_)) {
+            BGTASK_LOGE("bundleName: %{public}s have no acl permission", record->bundleName_.c_str());
             return ERR_BGTASK_CONTINUOUS_APP_NOT_HAVE_BGMODE_PERMISSION_SYSTEM;
         }
         if (record->isSystem_) {
+            BGTASK_LOGE("bundleName: %{public}s is system app, cannot use acl permission", record->bundleName_.c_str());
             return ERR_BGTASK_CONTINUOUS_SYSTEM_APP_NOT_SUPPORT_ACL;
         }
     }
@@ -3918,11 +3920,12 @@ ErrCode BgContinuousTaskMgr::CheckModeSupportedPermission(const sptr<ContinuousT
         if (!DelayedSingleton<BgtaskConfig>::GetInstance()->IsSpecialExemptedQuatoApp(bundleName)) {
             uint64_t callingTokenId = IPCSkeleton::GetCallingTokenID();
             if (!CheckSpecialScenarioACLPermission(callingTokenId)) {
-                BGTASK_LOGW("app have no acl permission");
+                BGTASK_LOGE("bundleName: %{public}s have no acl permission", bundleName.c_str());
                 return ERR_BGTASK_CONTINUOUS_APP_NOT_HAVE_BGMODE_PERMISSION_SYSTEM;
             }
             uint64_t fullTokenId = IPCSkeleton::GetCallingFullTokenID();
             if (BundleManagerHelper::GetInstance()->IsSystemApp(fullTokenId)) {
+                BGTASK_LOGE("bundleName: %{public}s is system app, cannot use acl permission", bundleName.c_str());
                 return ERR_BGTASK_CONTINUOUS_SYSTEM_APP_NOT_SUPPORT_ACL;
             }
         }
@@ -4229,9 +4232,11 @@ ErrCode BgContinuousTaskMgr::RequestAuthFromUser(const sptr<ContinuousTaskParam>
     if (!DelayedSingleton<BgtaskConfig>::GetInstance()->IsSpecialExemptedQuatoApp(bundleName)) {
         uint64_t callingTokenId = IPCSkeleton::GetCallingTokenID();
         if (!CheckSpecialScenarioACLPermission(callingTokenId)) {
+            BGTASK_LOGE("bundleName: %{public}s have no acl permission", bundleName.c_str());
             return ERR_BGTASK_CONTINUOUS_APP_NOT_HAVE_BGMODE_PERMISSION_SYSTEM;
         }
         if (continuousTaskRecord->isSystem_) {
+            BGTASK_LOGE("bundleName: %{public}s is system app, cannot use acl permission", bundleName.c_str());
             return ERR_BGTASK_CONTINUOUS_SYSTEM_APP_NOT_SUPPORT_ACL;
         }
     }
@@ -4385,10 +4390,12 @@ ErrCode BgContinuousTaskMgr::CheckSpecialScenarioAuth(int32_t appIndex, uint32_t
     if (!DelayedSingleton<BgtaskConfig>::GetInstance()->IsSpecialExemptedQuatoApp(bundleName)) {
         uint64_t callingTokenId = IPCSkeleton::GetCallingTokenID();
         if (!CheckSpecialScenarioACLPermission(callingTokenId)) {
+            BGTASK_LOGE("bundleName: %{public}s have no acl permission", bundleName.c_str());
             return ERR_BGTASK_CONTINUOUS_APP_NOT_HAVE_BGMODE_PERMISSION_SYSTEM;
         }
         uint64_t fullTokenId = IPCSkeleton::GetCallingFullTokenID();
         if (BundleManagerHelper::GetInstance()->IsSystemApp(fullTokenId)) {
+            BGTASK_LOGE("bundleName: %{public}s is system app, cannot use acl permission", bundleName.c_str());
             return ERR_BGTASK_CONTINUOUS_SYSTEM_APP_NOT_SUPPORT_ACL;
         }
     }

@@ -2012,7 +2012,7 @@ void BgContinuousTaskMgr::InitAvsessionNotification(std::shared_ptr<ContinuousTa
                 self->SendAvsessionNotification(record);
             }
         };
-        handler_->PostTask(task, "SEND_AVSESSION_NOTIFICATION", NOTIFY_AVSESSION_DELAY_TIME);
+        handler_->PostTask(task, NOTIFY_AVSESSION_DELAY_TIME);
     }
 }
 
@@ -3508,8 +3508,6 @@ void BgContinuousTaskMgr::OnBackSendAvsessionNotification(int32_t uid)
             CommonUtils::CheckExistMode(record->bgSubModeIds_,
             BackgroundTaskSubmode::SUBMODE_AVSESSION_AUDIO_PLAYBACK)) {
             SendAvsessionNotification(record);
-        } else {
-            continue;
         }
     }
 }

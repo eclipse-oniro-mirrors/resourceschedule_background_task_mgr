@@ -2028,7 +2028,7 @@ ErrCode BgContinuousTaskMgr::SendContinuousTaskNotification(
         CommonUtils::CheckExistMode(continuousTaskRecord->bgSubModeIds_,
         BackgroundTaskSubmode::SUBMODE_AVSESSION_AUDIO_PLAYBACK)) {
         InitAvsessionNotification(continuousTaskRecord);
-        return ERR_OK; 
+        return ERR_OK;
     }
     std::string appName {""};
     if (cachedBundleInfos_.find(continuousTaskRecord->uid_) != cachedBundleInfos_.end()) {

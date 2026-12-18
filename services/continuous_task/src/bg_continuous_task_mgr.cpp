@@ -1958,7 +1958,7 @@ void BgContinuousTaskMgr::SendAvsessionNotification(std::shared_ptr<ContinuousTa
     int32_t uid = record->uid_;
     auto findTask = [continuousTaskId](const auto &target) {
         return continuousTaskId == target.second->continuousTaskId_;
-    }
+    };
     auto findTaskIter = find_if(continuousTaskInfosMap_.begin(), continuousTaskInfosMap_.end(),
         findTask);
     if (findTaskIter == continuousTaskInfosMap_.end()) {
@@ -2024,7 +2024,7 @@ ErrCode BgContinuousTaskMgr::SendContinuousTaskNotification(
         BGTASK_LOGE("get notification prompt info failed, continuousTaskText_ is empty");
         return ERR_BGTASK_NOTIFICATION_VERIFY_FAILED;
     }
-    if (isApiTrigger && continuousTaskRecord->isByRequestObject_ && continuousTaskRecord->bgModeIds_.size == 1 &&
+    if (isApiTrigger && continuousTaskRecord->isByRequestObject_ && continuousTaskRecord->bgModeIds_.size() == 1 &&
         CommonUtils::CheckExistMode(continuousTaskRecord->bgSubModeIds_,
         BackgroundTaskSubmode::SUBMODE_AVSESSION_AUDIO_PLAYBACK)) {
         InitAvsessionNotification(continuousTaskRecord);

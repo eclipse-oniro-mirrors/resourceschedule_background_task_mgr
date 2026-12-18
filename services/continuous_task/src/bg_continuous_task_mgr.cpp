@@ -3504,7 +3504,7 @@ void BgContinuousTaskMgr::OnBackSendAvsessionNotification(int32_t uid)
         }
         auto iter = avSessionNotification_.find(uid);
         bool isPublish = (iter != avSessionNotification_.end()) ? iter->second : false;
-        if (!isPublish && record->isByRequestObject_ && record->bgModeIds.size() == 1 &&
+        if (!isPublish && record->isByRequestObject_ && record->bgModeIds_.size() == 1 &&
             CommonUtils::CheckExistMode(record->bgSubModeIds_,
             BackgroundTaskSubmode::SUBMODE_AVSESSION_AUDIO_PLAYBACK)) {
             SendAvsessionNotification(record);

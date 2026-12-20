@@ -199,6 +199,11 @@ void TaskNotificationSubscriber::ReportNotificationState(int32_t uid, const std:
         ResourceSchedule::ResType::CONTINUOUS_TASK_NOTIFICATION_TYPE, payload);
 }
 
+void TaskNotificationSubscriber::ReportCapsuleNotificationState(int32_t uid, bool isStart)
+{
+    ReportNotificationState(uid, LIVE_VIEW_CAPSULE_TYPE, isStart);
+}
+
 std::string TaskNotificationSubscriber::ResolveNotificationType(const Notification::NotificationRequest &request)
 {
     auto notificationType = request.GetNotificationType();

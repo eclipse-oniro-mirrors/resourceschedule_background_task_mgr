@@ -200,6 +200,8 @@ private:
         bool includeSuspended = false);
     ErrCode CheckAvsessionSendNotification(int32_t uid, bool isPublish);
     ErrCode AVSessionNotifyUpdateNotificationInner(int32_t uid, int32_t pid, bool isPublish = false);
+    void ReportAvSessionNotificationState(int32_t uid, bool isPublish);
+    ErrCode RefreshNotificationByAvSession(int32_t uid);
     void RemoveAudioPlaybackDelayTask(int32_t uid);
     ErrCode StopBackgroundRunningByContext(int32_t uid, const std::string &abilityName, int32_t abilityId);
     ErrCode StopBackgroundRunningByTask(const std::shared_ptr<ContinuousTaskRecord> &task);
@@ -373,6 +375,7 @@ private:
     std::shared_ptr<AppExecFwk::EventHandler> handler_ {nullptr};
     std::unordered_map<std::string, std::shared_ptr<ContinuousTaskRecord>> continuousTaskInfosMap_ {};
     std::unordered_map<int32_t, bool> avSessionNotification_ {};
+    std::unordered_map<int32_t, bool> reportedAvSessionNotification_ {};
     std::mutex delayTasksMutex_;
     std::unordered_set<int32_t> delayTasks_;
     std::mutex liveViewInfoMutex_;

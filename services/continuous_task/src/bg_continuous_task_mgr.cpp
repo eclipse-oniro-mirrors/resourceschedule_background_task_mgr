@@ -2926,26 +2926,21 @@ ErrCode BgContinuousTaskMgr::CheckAvsessionSendNotification(int32_t uid, bool is
     return ERR_OK;
 }
 
-ErrCode BgContinuousTaskMgr::AVSessionNotifyUpdateNotificationInner(int32_t uid, int32_t pid, bool isPublish)
+void BgContinuousTaskMgr::ReportAvSessionNotificationState(int32_t uid, bool isPublish)
 {
-    BGTASK_LOGI("uid: %{public}d, isPublish: %{public}d", uid, isPublish);
-    avSessionNotification_[uid] = isPublish;
-    if (isPublish) {
-        RemoveAudioPlaybackDelayTask(uid);
+#ifdef DISTRIBUTED_NOTIFICATION_ENABLE
+    auto reportedIter = reportedAvSessionNotification_.find(uid);
+    bool lastReported = (reportedIter != reportedAvSessionNotification_.end()) ? reportedIter->second : false;
+    if (lastReported != isPublish) {
+        TaskNotificationSubscriber::ReportCapsuleNotificationState(uid, isPublish);
+        reportedAvSessionNotification_[uid] = isPublish;
     }
-    auto findUid = [uid](const auto &target) {
-        return uid == target.second->GetUid();
-    };
-    auto findUidIter = find_if(continuousTaskInfosMap_.begin(), continuousTaskInfosMap_.end(), findUid);
-    if (findUidIter == continuousTaskInfosMap_.end()) {
-        RemoveAudioPlaybackDelayTask(uid);
-        return ERR_BGTASK_OBJECT_NOT_EXIST;
-    }
+#endif
+}
 
-    ErrCode result = CheckAvsessionSendNotification(uid, isPublish);
-    if (result != ERR_OK) {
-        return result;
-    }
+ErrCode BgContinuousTaskMgr::RefreshNotificationByAvSession(int32_t uid)
+{
+    ErrCode result = ERR_OK;
     bool refershContinuousTask = false;
     std::map<std::string, std::pair<std::string, std::string>> newPromptInfos;
     auto iter = continuousTaskInfosMap_.begin();
@@ -2972,6 +2967,35 @@ ErrCode BgContinuousTaskMgr::AVSessionNotifyUpdateNotificationInner(int32_t uid,
     if (refershContinuousTask) {
         RefreshTaskRecord();
     }
+    return result;
+}
+
+ErrCode BgContinuousTaskMgr::AVSessionNotifyUpdateNotificationInner(int32_t uid, int32_t pid, bool isPublish)
+{
+    BGTASK_LOGI("uid: %{public}d, isPublish: %{public}d", uid, isPublish);
+    avSessionNotification_[uid] = isPublish;
+    if (isPublish) {
+        RemoveAudioPlaybackDelayTask(uid);
+    }
+    auto findUid = [uid](const auto &target) {
+        return uid == target.second->GetUid();
+    };
+    auto findUidIter = find_if(continuousTaskInfosMap_.begin(), continuousTaskInfosMap_.end(), findUid);
+    if (findUidIter == continuousTaskInfosMap_.end()) {
+        RemoveAudioPlaybackDelayTask(uid);
+#ifdef DISTRIBUTED_NOTIFICATION_ENABLE
+        // clear the reported state so that a reused uid can report the next notification again
+        reportedAvSessionNotification_.erase(uid);
+#endif
+        return ERR_BGTASK_OBJECT_NOT_EXIST;
+    }
+
+    ReportAvSessionNotificationState(uid, isPublish);
+    ErrCode result = CheckAvsessionSendNotification(uid, isPublish);
+    if (result != ERR_OK) {
+        return result;
+    }
+    result = RefreshNotificationByAvSession(uid);
     RemoveAudioPlaybackDelayTask(uid);
     return result;
 }

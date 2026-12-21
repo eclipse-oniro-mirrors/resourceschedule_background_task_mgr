@@ -195,7 +195,8 @@ private:
     ErrCode AddSubscriberInner(const std::shared_ptr<SubscriberInfo> subscriberInfo);
     ErrCode RemoveSubscriberInner(const sptr<IBackgroundTaskSubscriber> &subscriber, uint32_t flag = 0);
     ErrCode ShellDumpInner(const std::vector<std::string> &dumpOption, std::vector<std::string> &dumpInfo);
-    ErrCode SendContinuousTaskNotification(std::shared_ptr<ContinuousTaskRecord> &ContinuousTaskRecordPtr);
+    ErrCode SendContinuousTaskNotification(std::shared_ptr<ContinuousTaskRecord> &ContinuousTaskRecordPtr,
+        bool isApiTrigger = false);
     ErrCode GetContinuousTaskAppsInner(std::vector<std::shared_ptr<ContinuousTaskCallbackInfo>> &list, int32_t uid,
         bool includeSuspended = false);
     ErrCode CheckAvsessionSendNotification(int32_t uid, bool isPublish);
@@ -355,6 +356,9 @@ private:
         std::shared_ptr<ContinuousTaskRecord> record, const std::vector<uint32_t> &newModes,
         const std::vector<uint32_t> &newSubModes);
     void ResendNotificationByAnsRestartInner();
+    void SendAvsessionNotification(std::shared_ptr<ContinuousTaskRecord> record);
+    void InitAvsessionNotification(std::shared_ptr<ContinuousTaskRecord> record);
+    void OnBackSendAvsessionNotification(int32_t uid);
 
 #ifdef HAS_OS_ACCOUNT_CAR
     void ClearBgOsAccountTaskInCar();

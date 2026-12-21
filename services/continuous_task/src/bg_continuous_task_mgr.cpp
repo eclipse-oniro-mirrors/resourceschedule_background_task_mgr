@@ -176,6 +176,7 @@ static constexpr uint32_t AVSESSION_SA_UID = 6700;
 static constexpr uint32_t CONTINUOUS_TASK_SUSPEND = 2;
 static constexpr uint32_t CONTINUOUS_TASK_ACTIVE = 1 << 2;
 static constexpr uint32_t NOTIFY_AUDIO_PLAYBACK_DELAY_TIME = 65 * 1000;
+static constexpr uint32_t NOTIFY_AVSESSION_DELAY_TIME = 5 * 1000;
 static constexpr uint32_t LIVE_VIEW_CANCEL_NOTIFY_DELAY_TIME = 3000;
 static constexpr uint32_t ALL_MODES = 0xFF;
 static constexpr uint32_t ABILITY_TASK_MAX_NUM = 10;
@@ -1849,7 +1850,7 @@ ErrCode BgContinuousTaskMgr::StartBackgroundRunningSubmit(std::shared_ptr<Contin
             CommonUtils::CheckExistMode(continuousTaskRecord->bgModeIds_, BackgroundMode::DATA_TRANSFER)) {
             ret = SendLiveViewAndOtherNotification(continuousTaskRecord);
         } else {
-            ret = SendContinuousTaskNotification(continuousTaskRecord);
+            ret = SendContinuousTaskNotification(continuousTaskRecord, true);
         }
         if (ret != ERR_OK) {
             BGTASK_LOGE("publish error");
@@ -1953,13 +1954,83 @@ uint32_t GetBgModeNameIndex(uint32_t bgModeId, bool isNewApi)
     }
 }
 
+void BgContinuousTaskMgr::SendAvsessionNotification(std::shared_ptr<ContinuousTaskRecord> record)
+{
+    int32_t continuousTaskId = record->continuousTaskId_;
+    int32_t uid = record->uid_;
+    auto findTask = [continuousTaskId](const auto &target) {
+        return continuousTaskId == target.second->continuousTaskId_;
+    };
+    auto findTaskIter = find_if(continuousTaskInfosMap_.begin(), continuousTaskInfosMap_.end(),
+        findTask);
+    if (findTaskIter == continuousTaskInfosMap_.end()) {
+        return;
+    }
+    auto iter = avSessionNotification_.find(uid);
+    bool isPublish = (iter != avSessionNotification_.end()) ? iter->second : false;
+    if (isPublish) {
+        return;
+    }
+    std::string appName {""};
+    if (cachedBundleInfos_.find(uid) != cachedBundleInfos_.end()) {
+        appName = cachedBundleInfos_.at(uid).appName_;
+    }
+    if (appName.empty()) {
+        return;
+    }
+    std::string notificationText {""};
+    bool isPlayingAudio = BgtaskDataMgr::GetInstance()->CheckAppIsPlaying(uid);
+    if (!isPlayingAudio && startingTaskText_.size() > 0) {
+        notificationText += startingTaskText_[0];
+        record->audioPlayState_ = false;
+    } else {
+        uint32_t index = GetBgModeNameIndex(BackgroundMode::AUDIO_PLAYBACK, record->isNewApi_);
+        if (index < continuousTaskText_.size()) {
+            notificationText += continuousTaskText_.at(index);
+        }
+    }
+    if (notificationText != "") {
+        ErrCode ret = NotificationTools::GetInstance()->PublishNotification(
+            record, appName, notificationText, bgTaskUid_);
+        if (ret == ERR_OK) {
+            RefreshTaskRecord();
+        }
+    }
+}
+
+void BgContinuousTaskMgr::InitAvsessionNotification(std::shared_ptr<ContinuousTaskRecord> record)
+{
+    auto iter = avSessionNotification_.find(record->uid_);
+    bool isPublish = (iter != avSessionNotification_.end()) ? iter->second : false;
+    if (isPublish) {
+        return;
+    }
+    int32_t uid = record->GetUid();
+    if (appOnForeground_.count(uid) == 0) {
+        // 后台申请的延迟5s发送
+        auto task = [weak = weak_from_this(), record]() {
+            auto self = weak.lock();
+            if (self) {
+                self->SendAvsessionNotification(record);
+            }
+        };
+        handler_->PostTask(task, NOTIFY_AVSESSION_DELAY_TIME);
+    }
+}
+
 ErrCode BgContinuousTaskMgr::SendContinuousTaskNotification(
-    std::shared_ptr<ContinuousTaskRecord> &continuousTaskRecord)
+    std::shared_ptr<ContinuousTaskRecord> &continuousTaskRecord, bool isApiTrigger)
 {
     BgTaskHiTraceChain traceChain(__func__);
     if (continuousTaskText_.empty()) {
         BGTASK_LOGE("get notification prompt info failed, continuousTaskText_ is empty");
         return ERR_BGTASK_NOTIFICATION_VERIFY_FAILED;
+    }
+    if (isApiTrigger && continuousTaskRecord->isByRequestObject_ && continuousTaskRecord->bgModeIds_.size() == 1 &&
+        CommonUtils::CheckExistMode(continuousTaskRecord->bgSubModeIds_,
+        BackgroundTaskSubmode::SUBMODE_AVSESSION_AUDIO_PLAYBACK)) {
+        InitAvsessionNotification(continuousTaskRecord);
+        return ERR_OK;
     }
     std::string appName {""};
     if (cachedBundleInfos_.find(continuousTaskRecord->uid_) != cachedBundleInfos_.end()) {
@@ -1986,11 +2057,9 @@ ErrCode BgContinuousTaskMgr::SendContinuousTaskNotification(
     BGTASK_LOGD("notificationText %{public}s", notificationText.c_str());
     auto iter = avSessionNotification_.find(continuousTaskRecord->uid_);
     bool isPublish = (iter != avSessionNotification_.end()) ? iter->second : false;
-    bool isPublishAvsession = isPublish || (CommonUtils::CheckExistMode(continuousTaskRecord->bgSubModeIds_,
-        BackgroundTaskSubmode::SUBMODE_AVSESSION_AUDIO_PLAYBACK) && continuousTaskRecord->isByRequestObject_);
     if (continuousTaskRecord->bgModeIds_.size() == 1 &&
         continuousTaskRecord->bgModeIds_[0] == BackgroundMode::AUDIO_PLAYBACK) {
-        if (isPublishAvsession) {
+        if (isPublish) {
             return ERR_OK;
         }
     }
@@ -2012,10 +2081,8 @@ void BgContinuousTaskMgr::FilterNotificationMode(const std::shared_ptr<Continuou
     }
     auto iter = avSessionNotification_.find(record->uid_);
     bool isPublish = (iter != avSessionNotification_.end()) ? iter->second : false;
-    bool isPublishAvsession = isPublish || (CommonUtils::CheckExistMode(subModesValue,
-        BackgroundTaskSubmode::SUBMODE_AVSESSION_AUDIO_PLAYBACK) && record->isByRequestObject_);
     for (const auto mode : modesValue) {
-        if ((mode == BackgroundMode::AUDIO_PLAYBACK && isPublishAvsession) || ((mode == BackgroundMode::VOIP ||
+        if ((mode == BackgroundMode::AUDIO_PLAYBACK && isPublish) || ((mode == BackgroundMode::VOIP ||
             mode == BackgroundMode::AUDIO_RECORDING) && record->IsSystem())) {
             BGTASK_LOGI("uid: %{public}d, bundleName: %{public}s skip mode: %{public}d.", record->uid_,
                 record->bundleName_.c_str(), mode);
@@ -2907,9 +2974,7 @@ ErrCode BgContinuousTaskMgr::CheckAvsessionSendNotification(int32_t uid, bool is
             continue;
         }
         auto record = iter->second;
-        if (!isPublish && CheckPublishTaskNotification(record) &&
-            !CommonUtils::CheckExistMode(record->bgSubModeIds_,
-            BackgroundTaskSubmode::SUBMODE_AVSESSION_AUDIO_PLAYBACK)) {
+        if (!isPublish && CheckPublishTaskNotification(record)) {
             ErrCode ret = SendContinuousTaskNotification(record);
             if (ret ==ERR_OK) {
                 refreshNotification = true;
@@ -3432,6 +3497,23 @@ void BgContinuousTaskMgr::OnAppStopped(int32_t uid)
     }
 }
 
+void BgContinuousTaskMgr::OnBackSendAvsessionNotification(int32_t uid)
+{
+    for (const auto &task : continuousTaskInfosMap_) {
+        auto record = task.second;
+        if (record == nullptr || record->GetUid() != uid || record->GetNotificationId() != -1) {
+            continue;
+        }
+        auto iter = avSessionNotification_.find(uid);
+        bool isPublish = (iter != avSessionNotification_.end()) ? iter->second : false;
+        if (!isPublish && record->isByRequestObject_ && record->bgModeIds_.size() == 1 &&
+            CommonUtils::CheckExistMode(record->bgSubModeIds_,
+            BackgroundTaskSubmode::SUBMODE_AVSESSION_AUDIO_PLAYBACK)) {
+            SendAvsessionNotification(record);
+        }
+    }
+}
+
 void BgContinuousTaskMgr::OnAppStateChanged(int32_t uid, int32_t state, int32_t preloadMode)
 {
     if (!isSysReady_.load()) {
@@ -3472,6 +3554,7 @@ void BgContinuousTaskMgr::OnAppStateChanged(int32_t uid, int32_t state, int32_t 
     applyTaskOnForeground_.emplace(uid, appliedModeIds);
     std::string modeStr = CommonUtils::ModesToString(appliedModeIds);
     BGTASK_LOGD("uid: %{public}d to background, continuous modes: %{public}s", uid, modeStr.c_str());
+    OnBackSendAvsessionNotification(uid);
 }
 
 uint32_t BgContinuousTaskMgr::GetModeNumByTypeIds(const std::vector<uint32_t> &typeIds)

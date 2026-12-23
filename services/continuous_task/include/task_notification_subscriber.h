@@ -49,10 +49,11 @@ public:
     void CancelNotificationByBgTask(const Notification::NotificationRequest &request, int32_t deleteReason);
     void GetLiveViewExtraInfo(const Notification::NotificationRequest &request,
         std::string &eventName, int32_t &capsuleStatus);
+    static void ReportCapsuleNotificationState(int32_t uid, bool isStart);
 private:
     std::vector<std::string> StringSplit(const std::string &str, const char &delim);
     void HandleNotificationState(const Notification::NotificationRequest &request, bool isStart);
-    void ReportNotificationState(int32_t uid, const std::string &notificationType, bool isStart);
+    static void ReportNotificationState(int32_t uid, const std::string &notificationType, bool isStart);
     std::string ResolveNotificationType(const Notification::NotificationRequest &request);
     int32_t ResolveAppUid(const Notification::NotificationRequest &request);
     bool ShouldReportForUid(int32_t uid);

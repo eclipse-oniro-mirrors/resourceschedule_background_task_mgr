@@ -54,6 +54,7 @@
 #include "watchdog.h"
 #include "int_wrapper.h"
 #include "common_utils.h"
+#include "res_type.h"
 #ifdef GAME_PRE_LAUNCH_ENABLE
 #include "game_pre_launch_mgr.h"
 #endif
@@ -113,6 +114,21 @@ static void PrepareContinuousTaskForUid(int32_t uid)
     record->uid_ = uid;
     mgr->continuousTaskInfosMap_[std::to_string(uid) + "_ability_1"] = record;
     mgr->bgTaskUid_ = BGTASKMGR_UID;
+}
+
+static std::shared_ptr<BgContinuousTaskMgr> PrepareAvSessionTaskForUid(int32_t uid)
+{
+    PrepareContinuousTaskForUid(uid);
+    auto mgr = BgContinuousTaskMgr::GetInstance();
+    auto recordIter = mgr->continuousTaskInfosMap_.find(std::to_string(uid) + "_ability_1");
+    if (recordIter != mgr->continuousTaskInfosMap_.end() && recordIter->second != nullptr) {
+        // DATA_TRANSFER keeps the notification refresh branch out of the test scope
+        recordIter->second->bgModeIds_ = { BackgroundMode::DATA_TRANSFER };
+    }
+    mgr->avSessionNotification_.clear();
+    mgr->reportedAvSessionNotification_.clear();
+    mgr->delayTasks_.clear();
+    return mgr;
 }
 
 static std::shared_ptr<Notification::Notification> BuildBgtaskNotification(int32_t creatorUid, int32_t ownerUid,
@@ -1523,6 +1539,117 @@ HWTEST_F(BgTaskMiscUnitTest, BgtaskNotificationReport_011, TestSize.Level2)
     for (const auto &event : g_bgtaskNotificationEvents) {
         EXPECT_FALSE(event.payload.value("isStart", true));
     }
+}
+
+/**
+ * @tc.name: BgtaskNotificationReport_AvSession_001
+ * @tc.desc: test AVSession notification publish reports one capsule start event.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(BgTaskMiscUnitTest, BgtaskNotificationReport_AvSession_001, TestSize.Level2)
+{
+    ScopedBgtaskNotificationCapture capture;
+    auto mgr = PrepareAvSessionTaskForUid(1001);
+    EXPECT_EQ(mgr->AVSessionNotifyUpdateNotificationInner(1001, 1, true), ERR_OK);
+    ASSERT_EQ(g_bgtaskNotificationEvents.size(), 1u);
+    EXPECT_EQ(g_bgtaskNotificationEvents[0].resType,
+        static_cast<uint32_t>(ResourceSchedule::ResType::RES_TYPE_NOTIFY_CONTINUOUS_TASK_INFO));
+    EXPECT_EQ(g_bgtaskNotificationEvents[0].value,
+        static_cast<int64_t>(ResourceSchedule::ResType::CONTINUOUS_TASK_NOTIFICATION_TYPE));
+    EXPECT_EQ(g_bgtaskNotificationEvents[0].payload.value("uid", ""), "1001");
+    EXPECT_EQ(g_bgtaskNotificationEvents[0].payload.value("notificationType", ""), "liveViewCapsule");
+    EXPECT_TRUE(g_bgtaskNotificationEvents[0].payload.value("isStart", false));
+}
+
+/**
+ * @tc.name: BgtaskNotificationReport_AvSession_002
+ * @tc.desc: test AVSession notification cancel reports one capsule stop event.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(BgTaskMiscUnitTest, BgtaskNotificationReport_AvSession_002, TestSize.Level2)
+{
+    ScopedBgtaskNotificationCapture capture;
+    auto mgr = PrepareAvSessionTaskForUid(1001);
+    EXPECT_EQ(mgr->AVSessionNotifyUpdateNotificationInner(1001, 1, true), ERR_OK);
+    EXPECT_EQ(mgr->AVSessionNotifyUpdateNotificationInner(1001, 1, false), ERR_OK);
+    ASSERT_EQ(g_bgtaskNotificationEvents.size(), 2u);
+    EXPECT_TRUE(g_bgtaskNotificationEvents[0].payload.value("isStart", false));
+    EXPECT_FALSE(g_bgtaskNotificationEvents[1].payload.value("isStart", true));
+    EXPECT_EQ(g_bgtaskNotificationEvents[1].payload.value("notificationType", ""), "liveViewCapsule");
+}
+
+/**
+ * @tc.name: BgtaskNotificationReport_AvSession_003
+ * @tc.desc: test duplicated AVSession publish reports only once.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(BgTaskMiscUnitTest, BgtaskNotificationReport_AvSession_003, TestSize.Level2)
+{
+    ScopedBgtaskNotificationCapture capture;
+    auto mgr = PrepareAvSessionTaskForUid(1001);
+    EXPECT_EQ(mgr->AVSessionNotifyUpdateNotificationInner(1001, 1, true), ERR_OK);
+    EXPECT_EQ(mgr->AVSessionNotifyUpdateNotificationInner(1001, 1, true), ERR_OK);
+    EXPECT_EQ(g_bgtaskNotificationEvents.size(), 1u);
+}
+
+/**
+ * @tc.name: BgtaskNotificationReport_AvSession_004
+ * @tc.desc: test AVSession cancel without publish reports nothing.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(BgTaskMiscUnitTest, BgtaskNotificationReport_AvSession_004, TestSize.Level2)
+{
+    ScopedBgtaskNotificationCapture capture;
+    auto mgr = PrepareAvSessionTaskForUid(1001);
+    EXPECT_EQ(mgr->AVSessionNotifyUpdateNotificationInner(1001, 1, false), ERR_OK);
+    EXPECT_TRUE(g_bgtaskNotificationEvents.empty());
+}
+
+/**
+ * @tc.name: BgtaskNotificationReport_AvSession_005
+ * @tc.desc: test AVSession state is reset when the app has no continuous task.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(BgTaskMiscUnitTest, BgtaskNotificationReport_AvSession_005, TestSize.Level2)
+{
+    ScopedBgtaskNotificationCapture capture;
+    auto mgr = PrepareAvSessionTaskForUid(1001);
+    EXPECT_EQ(mgr->AVSessionNotifyUpdateNotificationInner(1001, 1, true), ERR_OK);
+    ASSERT_EQ(g_bgtaskNotificationEvents.size(), 1u);
+
+    mgr->continuousTaskInfosMap_.clear();
+    EXPECT_EQ(mgr->AVSessionNotifyUpdateNotificationInner(1001, 1, false), ERR_BGTASK_OBJECT_NOT_EXIST);
+    EXPECT_EQ(g_bgtaskNotificationEvents.size(), 1u);
+
+    auto record = std::make_shared<ContinuousTaskRecord>();
+    record->uid_ = 1001;
+    record->bgModeIds_ = { BackgroundMode::DATA_TRANSFER };
+    mgr->continuousTaskInfosMap_["1001_ability_1"] = record;
+    EXPECT_EQ(mgr->AVSessionNotifyUpdateNotificationInner(1001, 1, true), ERR_OK);
+    EXPECT_EQ(g_bgtaskNotificationEvents.size(), 2u);
+    EXPECT_TRUE(g_bgtaskNotificationEvents[1].payload.value("isStart", false));
+}
+
+/**
+ * @tc.name: BgtaskNotificationReport_AvSession_006
+ * @tc.desc: test AVSession publish with null report function only logs.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(BgTaskMiscUnitTest, BgtaskNotificationReport_AvSession_006, TestSize.Level2)
+{
+    auto original = TaskNotificationSubscriber::reportDataFunc_;
+    g_bgtaskNotificationEvents.clear();
+    TaskNotificationSubscriber::reportDataFunc_ = nullptr;
+    auto mgr = PrepareAvSessionTaskForUid(1001);
+    EXPECT_EQ(mgr->AVSessionNotifyUpdateNotificationInner(1001, 1, true), ERR_OK);
+    EXPECT_TRUE(g_bgtaskNotificationEvents.empty());
+    TaskNotificationSubscriber::reportDataFunc_ = original;
 }
 #endif
 

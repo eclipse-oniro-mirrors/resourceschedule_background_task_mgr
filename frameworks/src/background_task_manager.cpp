@@ -29,21 +29,18 @@ BackgroundTaskManager::BackgroundTaskManager() {}
 
 BackgroundTaskManager::~BackgroundTaskManager() {}
 
-#define GET_BACK_GROUND_TASK_MANAGER_PROXY_RETURN              \
-    if (!GetBackgroundTaskManagerProxy()) {                    \
-        BGTASK_LOGE("GetBackgroundTaskManager Proxy failed."); \
-        return ERR_BGTASK_SERVICE_NOT_CONNECTED;               \
-    }
-
 ErrCode BackgroundTaskManager::CancelSuspendDelay(int32_t requestId)
 {
     HitraceScoped traceScoped(HITRACE_TAG_OHOS,
         "BackgroundTaskManager::TransientTask::Mgr::CancelSuspendDelay");
 
-    std::lock_guard<std::mutex> lock(mutex_);
-    GET_BACK_GROUND_TASK_MANAGER_PROXY_RETURN
+    auto proxy = GetProxy();
+    if (proxy == nullptr) {
+        BGTASK_LOGE("GetBackgroundTaskManager Proxy failed.");
+        return ERR_BGTASK_SERVICE_NOT_CONNECTED;
+    }
 
-    return proxy_->CancelSuspendDelay(requestId);
+    return proxy->CancelSuspendDelay(requestId);
 }
 
 ErrCode BackgroundTaskManager::RequestSuspendDelay(const std::u16string &reasonU16,
@@ -52,8 +49,11 @@ ErrCode BackgroundTaskManager::RequestSuspendDelay(const std::u16string &reasonU
     HitraceScoped traceScoped(HITRACE_TAG_OHOS,
         "BackgroundTaskManager::TransientTask::Mgr::RequestSuspendDelay");
 
-    std::lock_guard<std::mutex> lock(mutex_);
-    GET_BACK_GROUND_TASK_MANAGER_PROXY_RETURN
+    auto proxy = GetProxy();
+    if (proxy == nullptr) {
+        BGTASK_LOGE("GetBackgroundTaskManager Proxy failed.");
+        return ERR_BGTASK_SERVICE_NOT_CONNECTED;
+    }
 
     sptr<ExpiredCallback::ExpiredCallbackImpl> callbackSptr = callback.GetImpl();
     if (callbackSptr == nullptr) {
@@ -66,7 +66,7 @@ ErrCode BackgroundTaskManager::RequestSuspendDelay(const std::u16string &reasonU
         return ERR_CALLBACK_NULL_OR_TYPE_ERR;
     }
     std::string reason = Str16ToStr8(reasonU16);
-    return proxy_->RequestSuspendDelay(reason, callbackSptr, *delayInfo.get());
+    return proxy->RequestSuspendDelay(reason, callbackSptr, *delayInfo.get());
 }
 
 ErrCode BackgroundTaskManager::GetRemainingDelayTime(int32_t requestId, int32_t &delayTime)
@@ -74,10 +74,13 @@ ErrCode BackgroundTaskManager::GetRemainingDelayTime(int32_t requestId, int32_t 
     HitraceScoped traceScoped(HITRACE_TAG_OHOS,
         "BackgroundTaskManager::TransientTask::Mgr::GetRemainingDelayTime");
 
-    std::lock_guard<std::mutex> lock(mutex_);
-    GET_BACK_GROUND_TASK_MANAGER_PROXY_RETURN
+    auto proxy = GetProxy();
+    if (proxy == nullptr) {
+        BGTASK_LOGE("GetBackgroundTaskManager Proxy failed.");
+        return ERR_BGTASK_SERVICE_NOT_CONNECTED;
+    }
 
-    return proxy_->GetRemainingDelayTime(requestId, delayTime);
+    return proxy->GetRemainingDelayTime(requestId, delayTime);
 }
 
 ErrCode BackgroundTaskManager::GetAllTransientTasks(int32_t &remainingQuota,
@@ -86,13 +89,13 @@ ErrCode BackgroundTaskManager::GetAllTransientTasks(int32_t &remainingQuota,
     HitraceScoped traceScoped(HITRACE_TAG_OHOS,
         "BackgroundTaskManager::ContinuousTask::Mgr::GetAllTransientTasks");
 
-    std::lock_guard<std::mutex> lock(mutex_);
-    if (!GetBackgroundTaskManagerProxy()) {
+    auto proxy = GetProxy();
+    if (proxy == nullptr) {
         BGTASK_LOGE("GetBackgroundTaskManager Proxy failed.");
         return ERR_BGTASK_TRANSIENT_SERVICE_NOT_CONNECTED;
     }
 
-    return proxy_->GetAllTransientTasks(remainingQuota, list);
+    return proxy->GetAllTransientTasks(remainingQuota, list);
 }
 
 ErrCode BackgroundTaskManager::RequestStartBackgroundRunning(ContinuousTaskParam &taskParam)
@@ -100,8 +103,11 @@ ErrCode BackgroundTaskManager::RequestStartBackgroundRunning(ContinuousTaskParam
     HitraceScoped traceScoped(HITRACE_TAG_OHOS,
         "BackgroundTaskManager::ContinuousTask::Mgr::RequestStartBackgroundRunning");
 
-    std::lock_guard<std::mutex> lock(mutex_);
-    GET_BACK_GROUND_TASK_MANAGER_PROXY_RETURN
+    auto proxy = GetProxy();
+    if (proxy == nullptr) {
+        BGTASK_LOGE("GetBackgroundTaskManager Proxy failed.");
+        return ERR_BGTASK_SERVICE_NOT_CONNECTED;
+    }
 
     sptr<ContinuousTaskParam> taskParamPtr = new (std::nothrow) ContinuousTaskParam(taskParam);
     if (taskParamPtr == nullptr || taskParamPtr.GetRefPtr() == nullptr) {
@@ -115,7 +121,7 @@ ErrCode BackgroundTaskManager::RequestStartBackgroundRunning(ContinuousTaskParam
         taskParamPtr->abilityId_);
     int32_t notificationId = taskParamPtr->notificationId_;
     int32_t continuousTaskId = taskParamPtr->continuousTaskId_;
-    ErrCode res = proxy_->StartBackgroundRunning(*taskParamPtr.GetRefPtr(), notificationId, continuousTaskId);
+    ErrCode res = proxy->StartBackgroundRunning(*taskParamPtr.GetRefPtr(), notificationId, continuousTaskId);
     taskParam.notificationId_ = notificationId;
     taskParam.continuousTaskId_ = continuousTaskId;
     return res;
@@ -126,8 +132,11 @@ ErrCode BackgroundTaskManager::RequestStartContinuousTask(ContinuousTaskParam &t
     HitraceScoped traceScoped(HITRACE_TAG_OHOS,
         "BackgroundTaskManager::ContinuousTask::Mgr::RequestStartContinuousTask");
 
-    std::lock_guard<std::mutex> lock(mutex_);
-    GET_BACK_GROUND_TASK_MANAGER_PROXY_RETURN
+    auto proxy = GetProxy();
+    if (proxy == nullptr) {
+        BGTASK_LOGE("GetBackgroundTaskManager Proxy failed.");
+        return ERR_BGTASK_SERVICE_NOT_CONNECTED;
+    }
 
     sptr<ContinuousTaskParam> taskParamPtr = new (std::nothrow) ContinuousTaskParam(taskParam);
     if (taskParamPtr == nullptr || taskParamPtr.GetRefPtr() == nullptr) {
@@ -135,7 +144,7 @@ ErrCode BackgroundTaskManager::RequestStartContinuousTask(ContinuousTaskParam &t
         return ERR_BGTASK_NO_MEMORY;
     }
     int32_t continuousTaskId = taskParamPtr->continuousTaskId_;
-    ErrCode res = proxy_->StartContinuousTask(*taskParamPtr.GetRefPtr(), continuousTaskId);
+    ErrCode res = proxy->StartContinuousTask(*taskParamPtr.GetRefPtr(), continuousTaskId);
     taskParam.continuousTaskId_ = continuousTaskId;
     return res;
 }
@@ -145,8 +154,11 @@ ErrCode BackgroundTaskManager::RequestUpdateBackgroundRunning(ContinuousTaskPara
     HitraceScoped traceScoped(HITRACE_TAG_OHOS,
         "BackgroundTaskManager::ContinuousTask::Mgr::RequestUpdateBackgroundRunning");
 
-    std::lock_guard<std::mutex> lock(mutex_);
-    GET_BACK_GROUND_TASK_MANAGER_PROXY_RETURN
+    auto proxy = GetProxy();
+    if (proxy == nullptr) {
+        BGTASK_LOGE("GetBackgroundTaskManager Proxy failed.");
+        return ERR_BGTASK_SERVICE_NOT_CONNECTED;
+    }
 
     sptr<ContinuousTaskParam> taskParamPtr = new (std::nothrow) ContinuousTaskParam(taskParam);
     if (taskParamPtr == nullptr || taskParamPtr.GetRefPtr() == nullptr) {
@@ -160,7 +172,7 @@ ErrCode BackgroundTaskManager::RequestUpdateBackgroundRunning(ContinuousTaskPara
         taskParamPtr->abilityId_);
     int32_t notificationId = taskParamPtr->notificationId_;
     int32_t continuousTaskId = taskParamPtr->continuousTaskId_;
-    ErrCode ret = proxy_->UpdateBackgroundRunning(*taskParamPtr.GetRefPtr(), notificationId, continuousTaskId);
+    ErrCode ret = proxy->UpdateBackgroundRunning(*taskParamPtr.GetRefPtr(), notificationId, continuousTaskId);
     taskParam.notificationId_ = notificationId;
     taskParam.continuousTaskId_ = continuousTaskId;
     return ret;
@@ -171,8 +183,11 @@ ErrCode BackgroundTaskManager::RequestBackgroundRunningForInner(const Continuous
     HitraceScoped traceScoped(HITRACE_TAG_OHOS,
         "BackgroundTaskManager::ContinuousTask::Mgr::RequestBackgroundRunningForInner");
 
-    std::lock_guard<std::mutex> lock(mutex_);
-    GET_BACK_GROUND_TASK_MANAGER_PROXY_RETURN
+    auto proxy = GetProxy();
+    if (proxy == nullptr) {
+        BGTASK_LOGE("GetBackgroundTaskManager Proxy failed.");
+        return ERR_BGTASK_SERVICE_NOT_CONNECTED;
+    }
 
     sptr<ContinuousTaskParamForInner> taskParamPtr = new (std::nothrow) ContinuousTaskParamForInner(taskParam);
     if (taskParamPtr == nullptr || taskParamPtr.GetRefPtr() == nullptr) {
@@ -180,7 +195,7 @@ ErrCode BackgroundTaskManager::RequestBackgroundRunningForInner(const Continuous
         return ERR_BGTASK_NO_MEMORY;
     }
 
-    return proxy_->RequestBackgroundRunningForInner(*taskParamPtr.GetRefPtr());
+    return proxy->RequestBackgroundRunningForInner(*taskParamPtr.GetRefPtr());
 }
 
 ErrCode BackgroundTaskManager::RequestGetContinuousTasksByUidForInner(int32_t uid,
@@ -189,8 +204,11 @@ ErrCode BackgroundTaskManager::RequestGetContinuousTasksByUidForInner(int32_t ui
     HitraceScoped traceScoped(HITRACE_TAG_OHOS,
         "BackgroundTaskManager::ContinuousTask::Mgr::RequestGetContinuousTasksByUidForInner");
 
-    std::lock_guard<std::mutex> lock(mutex_);
-    GET_BACK_GROUND_TASK_MANAGER_PROXY_RETURN
+    auto proxy = GetProxy();
+    if (proxy == nullptr) {
+        BGTASK_LOGE("GetBackgroundTaskManager Proxy failed.");
+        return ERR_BGTASK_SERVICE_NOT_CONNECTED;
+    }
 
     if (uid < 0) {
         BGTASK_LOGE("param uid: %{public}d is invaild.", uid);
@@ -198,7 +216,7 @@ ErrCode BackgroundTaskManager::RequestGetContinuousTasksByUidForInner(int32_t ui
     }
 
     std::vector<ContinuousTaskInfo> tasksList;
-    ErrCode result = proxy_->RequestGetContinuousTasksByUidForInner(uid, tasksList);
+    ErrCode result = proxy->RequestGetContinuousTasksByUidForInner(uid, tasksList);
     if (result == ERR_OK) {
         list.clear();
         for (const auto& item : tasksList) {
@@ -214,11 +232,14 @@ ErrCode BackgroundTaskManager::RequestStopBackgroundRunning(const std::string &a
     HitraceScoped traceScoped(HITRACE_TAG_OHOS,
         "BackgroundTaskManager::ContinuousTask::Mgr::RequestStopBackgroundRunning");
 
-    std::lock_guard<std::mutex> lock(mutex_);
-    GET_BACK_GROUND_TASK_MANAGER_PROXY_RETURN
+    auto proxy = GetProxy();
+    if (proxy == nullptr) {
+        BGTASK_LOGE("GetBackgroundTaskManager Proxy failed.");
+        return ERR_BGTASK_SERVICE_NOT_CONNECTED;
+    }
     BGTASK_LOGI("abilityName: %{public}s, abilityId: %{public}d, continuousTaskId: %{public}d.",
         abilityName.c_str(), abilityId, continuousTaskId);
-    return proxy_->StopBackgroundRunning(abilityName, abilityToken, abilityId, continuousTaskId);
+    return proxy->StopBackgroundRunning(abilityName, abilityToken, abilityId, continuousTaskId);
 }
 
 ErrCode BackgroundTaskManager::RequestGetAllContinuousTasks(std::vector<std::shared_ptr<ContinuousTaskInfo>> &list)
@@ -226,11 +247,14 @@ ErrCode BackgroundTaskManager::RequestGetAllContinuousTasks(std::vector<std::sha
     HitraceScoped traceScoped(HITRACE_TAG_OHOS,
         "BackgroundTaskManager::ContinuousTask::Mgr::RequestGetAllContinuousTasks");
 
-    std::lock_guard<std::mutex> lock(mutex_);
-    GET_BACK_GROUND_TASK_MANAGER_PROXY_RETURN
+    auto proxy = GetProxy();
+    if (proxy == nullptr) {
+        BGTASK_LOGE("GetBackgroundTaskManager Proxy failed.");
+        return ERR_BGTASK_SERVICE_NOT_CONNECTED;
+    }
 
     std::vector<ContinuousTaskInfo> tasksList;
-    ErrCode result = proxy_->GetAllContinuousTasks(tasksList);
+    ErrCode result = proxy->GetAllContinuousTasks(tasksList);
     if (result == ERR_OK) {
         list.clear();
         for (const auto& item : tasksList) {
@@ -246,46 +270,58 @@ ErrCode BackgroundTaskManager::RequestGetAllContinuousTasks(
     HitraceScoped traceScoped(HITRACE_TAG_OHOS,
         "BackgroundTaskManager::ContinuousTask::Mgr::GetAllContinuousTasksIncludeSuspended");
 
-    std::lock_guard<std::mutex> lock(mutex_);
-    GET_BACK_GROUND_TASK_MANAGER_PROXY_RETURN
+    auto proxy = GetProxy();
+    if (proxy == nullptr) {
+        BGTASK_LOGE("GetBackgroundTaskManager Proxy failed.");
+        return ERR_BGTASK_SERVICE_NOT_CONNECTED;
+    }
 
-    return proxy_->GetAllContinuousTasks(list, includeSuspended);
+    return proxy->GetAllContinuousTasks(list, includeSuspended);
 }
 
 __attribute__((no_sanitize("cfi"))) ErrCode BackgroundTaskManager::SubscribeBackgroundTask(
     const BackgroundTaskSubscriber &subscriber)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
-    GET_BACK_GROUND_TASK_MANAGER_PROXY_RETURN
+    auto proxy = GetProxy();
+    if (proxy == nullptr) {
+        BGTASK_LOGE("GetBackgroundTaskManager Proxy failed.");
+        return ERR_BGTASK_SERVICE_NOT_CONNECTED;
+    }
 
     sptr<BackgroundTaskSubscriber::BackgroundTaskSubscriberImpl> subscriberSptr = subscriber.GetImpl();
     if (subscriberSptr == nullptr) {
         BGTASK_LOGE("subscriberSptr is nullptr");
         return ERR_BGTASK_INVALID_PARAM;
     }
-    return proxy_->SubscribeBackgroundTask(subscriberSptr, subscriber.GetCurrentCallBackType());
+    return proxy->SubscribeBackgroundTask(subscriberSptr, subscriber.GetCurrentCallBackType());
 }
 
 ErrCode BackgroundTaskManager::UnsubscribeBackgroundTask(const BackgroundTaskSubscriber &subscriber)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
-    GET_BACK_GROUND_TASK_MANAGER_PROXY_RETURN
+    auto proxy = GetProxy();
+    if (proxy == nullptr) {
+        BGTASK_LOGE("GetBackgroundTaskManager Proxy failed.");
+        return ERR_BGTASK_SERVICE_NOT_CONNECTED;
+    }
 
     sptr<BackgroundTaskSubscriber::BackgroundTaskSubscriberImpl> subscriberSptr = subscriber.GetImpl();
     if (subscriberSptr == nullptr) {
         BGTASK_LOGE("subscriberSptr is nullptr");
         return ERR_BGTASK_INVALID_PARAM;
     }
-    return proxy_->UnsubscribeBackgroundTask(subscriberSptr, subscriber.GetCurrentCallBackType());
+    return proxy->UnsubscribeBackgroundTask(subscriberSptr, subscriber.GetCurrentCallBackType());
 }
 
 ErrCode BackgroundTaskManager::GetTransientTaskApps(std::vector<std::shared_ptr<TransientTaskAppInfo>> &list)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
-    GET_BACK_GROUND_TASK_MANAGER_PROXY_RETURN
+    auto proxy = GetProxy();
+    if (proxy == nullptr) {
+        BGTASK_LOGE("GetBackgroundTaskManager Proxy failed.");
+        return ERR_BGTASK_SERVICE_NOT_CONNECTED;
+    }
 
     std::vector<TransientTaskAppInfo> TaskAppsList;
-    ErrCode result = proxy_->GetTransientTaskApps(TaskAppsList);
+    ErrCode result = proxy->GetTransientTaskApps(TaskAppsList);
     if (result == ERR_OK) {
         list.clear();
         for (const auto& item : TaskAppsList) {
@@ -298,18 +334,24 @@ ErrCode BackgroundTaskManager::GetTransientTaskApps(std::vector<std::shared_ptr<
 
 ErrCode BackgroundTaskManager::PauseTransientTaskTimeForInner(int32_t uid)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
-    GET_BACK_GROUND_TASK_MANAGER_PROXY_RETURN
+    auto proxy = GetProxy();
+    if (proxy == nullptr) {
+        BGTASK_LOGE("GetBackgroundTaskManager Proxy failed.");
+        return ERR_BGTASK_SERVICE_NOT_CONNECTED;
+    }
 
-    return proxy_->PauseTransientTaskTimeForInner(uid);
+    return proxy->PauseTransientTaskTimeForInner(uid);
 }
 
 ErrCode BackgroundTaskManager::StartTransientTaskTimeForInner(int32_t uid)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
-    GET_BACK_GROUND_TASK_MANAGER_PROXY_RETURN
+    auto proxy = GetProxy();
+    if (proxy == nullptr) {
+        BGTASK_LOGE("GetBackgroundTaskManager Proxy failed.");
+        return ERR_BGTASK_SERVICE_NOT_CONNECTED;
+    }
 
-    return proxy_->StartTransientTaskTimeForInner(uid);
+    return proxy->StartTransientTaskTimeForInner(uid);
 }
 
 ErrCode BackgroundTaskManager::ApplyEfficiencyResources(const EfficiencyResourceInfo &resourceInfo)
@@ -317,15 +359,18 @@ ErrCode BackgroundTaskManager::ApplyEfficiencyResources(const EfficiencyResource
     HitraceScoped traceScoped(HITRACE_TAG_OHOS,
         "BackgroundTaskManager::EfficiencyResource::Mgr::ApplyEfficiencyResources");
 
-    std::lock_guard<std::mutex> lock(mutex_);
-    GET_BACK_GROUND_TASK_MANAGER_PROXY_RETURN
+    auto proxy = GetProxy();
+    if (proxy == nullptr) {
+        BGTASK_LOGE("GetBackgroundTaskManager Proxy failed.");
+        return ERR_BGTASK_SERVICE_NOT_CONNECTED;
+    }
 
     sptr<EfficiencyResourceInfo> resourceInfoPtr = new (std::nothrow) EfficiencyResourceInfo(resourceInfo);
     if (resourceInfoPtr == nullptr || resourceInfoPtr.GetRefPtr() == nullptr) {
         BGTASK_LOGE("Failed to create efficiency resource info");
         return ERR_BGTASK_NO_MEMORY;
     }
-    return proxy_->ApplyEfficiencyResources(*resourceInfoPtr.GetRefPtr());
+    return proxy->ApplyEfficiencyResources(*resourceInfoPtr.GetRefPtr());
 }
 
 ErrCode BackgroundTaskManager::ResetAllEfficiencyResources()
@@ -333,10 +378,13 @@ ErrCode BackgroundTaskManager::ResetAllEfficiencyResources()
     HitraceScoped traceScoped(HITRACE_TAG_OHOS,
         "BackgroundTaskManager::EfficiencyResource::Mgr::ResetAllEfficiencyResources");
 
-    std::lock_guard<std::mutex> lock(mutex_);
-    GET_BACK_GROUND_TASK_MANAGER_PROXY_RETURN
+    auto proxy = GetProxy();
+    if (proxy == nullptr) {
+        BGTASK_LOGE("GetBackgroundTaskManager Proxy failed.");
+        return ERR_BGTASK_SERVICE_NOT_CONNECTED;
+    }
 
-    return proxy_->ResetAllEfficiencyResources();
+    return proxy->ResetAllEfficiencyResources();
 }
 
 ErrCode BackgroundTaskManager::GetAllEfficiencyResources(
@@ -345,14 +393,14 @@ ErrCode BackgroundTaskManager::GetAllEfficiencyResources(
     HitraceScoped traceScoped(HITRACE_TAG_OHOS,
         "BackgroundTaskManager::EfficiencyResource::Mgr::GetAllEfficiencyResources");
 
-    std::lock_guard<std::mutex> lock(mutex_);
-    if (!GetBackgroundTaskManagerProxy()) {
+    auto proxy = GetProxy();
+    if (proxy == nullptr) {
         BGTASK_LOGE("GetBackgroundTaskManager Proxy failed.");
         return ERR_BGTASK_RESOURCES_SERVICE_NOT_CONNECTED;
     }
 
     std::vector<EfficiencyResourceInfo> list;
-    ErrCode result = proxy_->GetAllEfficiencyResources(list);
+    ErrCode result = proxy->GetAllEfficiencyResources(list);
     if (result == ERR_OK) {
         resourceInfoList.clear();
         for (const auto& item : list) {
@@ -365,12 +413,15 @@ ErrCode BackgroundTaskManager::GetAllEfficiencyResources(
 ErrCode BackgroundTaskManager::GetEfficiencyResourcesInfos(std::vector<std::shared_ptr<ResourceCallbackInfo>> &appList,
     std::vector<std::shared_ptr<ResourceCallbackInfo>> &procList)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
-    GET_BACK_GROUND_TASK_MANAGER_PROXY_RETURN
+    auto proxy = GetProxy();
+    if (proxy == nullptr) {
+        BGTASK_LOGE("GetBackgroundTaskManager Proxy failed.");
+        return ERR_BGTASK_SERVICE_NOT_CONNECTED;
+    }
 
     std::vector<ResourceCallbackInfo> resourceAppList;
     std::vector<ResourceCallbackInfo> resourceProcList;
-    ErrCode result = proxy_->GetEfficiencyResourcesInfos(resourceAppList, resourceProcList);
+    ErrCode result = proxy->GetEfficiencyResourcesInfos(resourceAppList, resourceProcList);
     if (result == ERR_OK) {
         appList.clear();
         procList.clear();
@@ -385,8 +436,18 @@ ErrCode BackgroundTaskManager::GetEfficiencyResourcesInfos(std::vector<std::shar
     return result;
 }
 
-bool BackgroundTaskManager::GetBackgroundTaskManagerProxy()
+sptr<IBackgroundTaskMgr> BackgroundTaskManager::GetProxy()
 {
+    if (IsReadyService()) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        return proxy_;
+    }
+    return nullptr;
+}
+
+bool BackgroundTaskManager::IsReadyService()
+{
+    std::lock_guard<std::mutex> lock(mutex_);
     if (proxy_ != nullptr) {
         return true;
     }
@@ -420,11 +481,14 @@ bool BackgroundTaskManager::GetBackgroundTaskManagerProxy()
 
 ErrCode BackgroundTaskManager::GetContinuousTaskApps(std::vector<std::shared_ptr<ContinuousTaskCallbackInfo>> &list)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
-    GET_BACK_GROUND_TASK_MANAGER_PROXY_RETURN
+    auto proxy = GetProxy();
+    if (proxy == nullptr) {
+        BGTASK_LOGE("GetBackgroundTaskManager Proxy failed.");
+        return ERR_BGTASK_SERVICE_NOT_CONNECTED;
+    }
 
     std::vector<ContinuousTaskCallbackInfo> TaskAppsList;
-    ErrCode result = proxy_->GetContinuousTaskApps(TaskAppsList);
+    ErrCode result = proxy->GetContinuousTaskApps(TaskAppsList);
     if (result == ERR_OK) {
         list.clear();
         for (const auto& item : TaskAppsList) {
@@ -438,35 +502,47 @@ ErrCode BackgroundTaskManager::GetContinuousTaskApps(std::vector<std::shared_ptr
 ErrCode BackgroundTaskManager::StopContinuousTask(int32_t uid, int32_t subReason, uint32_t taskType,
     const std::string &key)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
-    GET_BACK_GROUND_TASK_MANAGER_PROXY_RETURN
+    auto proxy = GetProxy();
+    if (proxy == nullptr) {
+        BGTASK_LOGE("GetBackgroundTaskManager Proxy failed.");
+        return ERR_BGTASK_SERVICE_NOT_CONNECTED;
+    }
 
-    return proxy_->StopContinuousTask(uid, subReason, taskType, key);
+    return proxy->StopContinuousTask(uid, subReason, taskType, key);
 }
 
 ErrCode BackgroundTaskManager::SuspendContinuousTask(
     int32_t uid, int32_t subReason, int32_t mode, const std::string &key, bool isStandby)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
-    GET_BACK_GROUND_TASK_MANAGER_PROXY_RETURN
+    auto proxy = GetProxy();
+    if (proxy == nullptr) {
+        BGTASK_LOGE("GetBackgroundTaskManager Proxy failed.");
+        return ERR_BGTASK_SERVICE_NOT_CONNECTED;
+    }
 
-    return proxy_->SuspendContinuousTask(uid, subReason, mode, key, isStandby);
+    return proxy->SuspendContinuousTask(uid, subReason, mode, key, isStandby);
 }
 
 ErrCode BackgroundTaskManager::ActiveContinuousTask(int32_t uid, int32_t pid, const std::string &key, bool isStandby)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
-    GET_BACK_GROUND_TASK_MANAGER_PROXY_RETURN
+    auto proxy = GetProxy();
+    if (proxy == nullptr) {
+        BGTASK_LOGE("GetBackgroundTaskManager Proxy failed.");
+        return ERR_BGTASK_SERVICE_NOT_CONNECTED;
+    }
 
-    return proxy_->ActiveContinuousTask(uid, pid, key, isStandby);
+    return proxy->ActiveContinuousTask(uid, pid, key, isStandby);
 }
 
 ErrCode BackgroundTaskManager::AVSessionNotifyUpdateNotification(int32_t uid, int32_t pid, bool isPublish)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
-    GET_BACK_GROUND_TASK_MANAGER_PROXY_RETURN
+    auto proxy = GetProxy();
+    if (proxy == nullptr) {
+        BGTASK_LOGE("GetBackgroundTaskManager Proxy failed.");
+        return ERR_BGTASK_SERVICE_NOT_CONNECTED;
+    }
 
-    return proxy_->AVSessionNotifyUpdateNotification(uid, pid, isPublish);
+    return proxy->AVSessionNotifyUpdateNotification(uid, pid, isPublish);
 }
 
 void BackgroundTaskManager::ResetBackgroundTaskManagerProxy()
@@ -480,49 +556,67 @@ void BackgroundTaskManager::ResetBackgroundTaskManagerProxy()
 
 ErrCode BackgroundTaskManager::SetBgTaskConfig(const std::string &configData, int32_t sourceType)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
-    GET_BACK_GROUND_TASK_MANAGER_PROXY_RETURN
+    auto proxy = GetProxy();
+    if (proxy == nullptr) {
+        BGTASK_LOGE("GetBackgroundTaskManager Proxy failed.");
+        return ERR_BGTASK_SERVICE_NOT_CONNECTED;
+    }
 
-    return proxy_->SetBgTaskConfig(configData, sourceType);
+    return proxy->SetBgTaskConfig(configData, sourceType);
 }
 
 ErrCode BackgroundTaskManager::SuspendContinuousAudioTask(int32_t uid)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
-    GET_BACK_GROUND_TASK_MANAGER_PROXY_RETURN
+    auto proxy = GetProxy();
+    if (proxy == nullptr) {
+        BGTASK_LOGE("GetBackgroundTaskManager Proxy failed.");
+        return ERR_BGTASK_SERVICE_NOT_CONNECTED;
+    }
 
-    return proxy_->SuspendContinuousAudioTask(uid);
+    return proxy->SuspendContinuousAudioTask(uid);
 }
 
 ErrCode BackgroundTaskManager::IsModeSupported(ContinuousTaskParam &taskParam)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
-    GET_BACK_GROUND_TASK_MANAGER_PROXY_RETURN
+    auto proxy = GetProxy();
+    if (proxy == nullptr) {
+        BGTASK_LOGE("GetBackgroundTaskManager Proxy failed.");
+        return ERR_BGTASK_SERVICE_NOT_CONNECTED;
+    }
 
-    return proxy_->IsModeSupported(taskParam);
+    return proxy->IsModeSupported(taskParam);
 }
 
 ErrCode BackgroundTaskManager::SetSupportedTaskKeepingProcesses(const std::set<std::string> &processSet)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
-    GET_BACK_GROUND_TASK_MANAGER_PROXY_RETURN
+    auto proxy = GetProxy();
+    if (proxy == nullptr) {
+        BGTASK_LOGE("GetBackgroundTaskManager Proxy failed.");
+        return ERR_BGTASK_SERVICE_NOT_CONNECTED;
+    }
 
-    return proxy_->SetSupportedTaskKeepingProcesses(processSet);
+    return proxy->SetSupportedTaskKeepingProcesses(processSet);
 }
 
 ErrCode BackgroundTaskManager::SetMaliciousAppConfig(const std::map<std::string, uint32_t> &maliciousAppSet)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
-    GET_BACK_GROUND_TASK_MANAGER_PROXY_RETURN
+    auto proxy = GetProxy();
+    if (proxy == nullptr) {
+        BGTASK_LOGE("GetBackgroundTaskManager Proxy failed.");
+        return ERR_BGTASK_SERVICE_NOT_CONNECTED;
+    }
 
-    return proxy_->SetMaliciousAppConfig(maliciousAppSet);
+    return proxy->SetMaliciousAppConfig(maliciousAppSet);
 }
 
 ErrCode BackgroundTaskManager::RequestAuthFromUser(const ContinuousTaskParam &taskParam,
     const ExpiredCallback &callback, int32_t &notificationId)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
-    GET_BACK_GROUND_TASK_MANAGER_PROXY_RETURN
+    auto proxy = GetProxy();
+    if (proxy == nullptr) {
+        BGTASK_LOGE("GetBackgroundTaskManager Proxy failed.");
+        return ERR_BGTASK_SERVICE_NOT_CONNECTED;
+    }
 
     sptr<ExpiredCallback::ExpiredCallbackImpl> callbackSptr = callback.GetImpl();
     if (callbackSptr == nullptr) {
@@ -530,54 +624,69 @@ ErrCode BackgroundTaskManager::RequestAuthFromUser(const ContinuousTaskParam &ta
         return ERR_BGTASK_CONTINUOUS_CALLBACK_NULL_OR_TYPE_ERR;
     }
 
-    return proxy_->RequestAuthFromUser(taskParam, callbackSptr, notificationId);
+    return proxy->RequestAuthFromUser(taskParam, callbackSptr, notificationId);
 }
 
 ErrCode BackgroundTaskManager::CheckSpecialScenarioAuth(int32_t appIndex, uint32_t &authResult, int32_t apiVersion)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
-    GET_BACK_GROUND_TASK_MANAGER_PROXY_RETURN
+    auto proxy = GetProxy();
+    if (proxy == nullptr) {
+        BGTASK_LOGE("GetBackgroundTaskManager Proxy failed.");
+        return ERR_BGTASK_SERVICE_NOT_CONNECTED;
+    }
 
-    return proxy_->CheckSpecialScenarioAuth(appIndex, authResult, apiVersion);
+    return proxy->CheckSpecialScenarioAuth(appIndex, authResult, apiVersion);
 }
 
 ErrCode BackgroundTaskManager::CheckTaskAuthResult(const std::string &bundleName, int32_t userId, int32_t appIndex)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
-    GET_BACK_GROUND_TASK_MANAGER_PROXY_RETURN
+    auto proxy = GetProxy();
+    if (proxy == nullptr) {
+        BGTASK_LOGE("GetBackgroundTaskManager Proxy failed.");
+        return ERR_BGTASK_SERVICE_NOT_CONNECTED;
+    }
 
-    return proxy_->CheckTaskAuthResult(bundleName, userId, appIndex);
+    return proxy->CheckTaskAuthResult(bundleName, userId, appIndex);
 }
 
 ErrCode BackgroundTaskManager::EnableContinuousTaskRequest(int32_t uid, bool isEnable)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
-    GET_BACK_GROUND_TASK_MANAGER_PROXY_RETURN
+    auto proxy = GetProxy();
+    if (proxy == nullptr) {
+        BGTASK_LOGE("GetBackgroundTaskManager Proxy failed.");
+        return ERR_BGTASK_SERVICE_NOT_CONNECTED;
+    }
 
-    return proxy_->EnableContinuousTaskRequest(uid, isEnable);
+    return proxy->EnableContinuousTaskRequest(uid, isEnable);
 }
 
 ErrCode BackgroundTaskManager::SetBackgroundTaskState(std::shared_ptr<BackgroundTaskStateInfo> taskParam)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
-    GET_BACK_GROUND_TASK_MANAGER_PROXY_RETURN
+    auto proxy = GetProxy();
+    if (proxy == nullptr) {
+        BGTASK_LOGE("GetBackgroundTaskManager Proxy failed.");
+        return ERR_BGTASK_SERVICE_NOT_CONNECTED;
+    }
 
     if (!taskParam) {
         return ERR_BGTASK_CHECK_TASK_PARAM;
     }
-    return proxy_->SetBackgroundTaskState(*taskParam.get());
+    return proxy->SetBackgroundTaskState(*taskParam.get());
 }
 
 ErrCode BackgroundTaskManager::GetBackgroundTaskState(std::shared_ptr<BackgroundTaskStateInfo> taskParam)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
-    GET_BACK_GROUND_TASK_MANAGER_PROXY_RETURN
+    auto proxy = GetProxy();
+    if (proxy == nullptr) {
+        BGTASK_LOGE("GetBackgroundTaskManager Proxy failed.");
+        return ERR_BGTASK_SERVICE_NOT_CONNECTED;
+    }
 
     if (!taskParam) {
         return ERR_BGTASK_CHECK_TASK_PARAM;
     }
     uint32_t authResult = 0;
-    ErrCode ret = proxy_->GetBackgroundTaskState(*taskParam.get(), authResult);
+    ErrCode ret = proxy->GetBackgroundTaskState(*taskParam.get(), authResult);
     if (ret != ERR_OK) {
         return ret;
     }
@@ -590,29 +699,38 @@ ErrCode BackgroundTaskManager::GetAllContinuousTasksBySystem(std::vector<std::sh
     HitraceScoped traceScoped(HITRACE_TAG_OHOS,
         "BackgroundTaskManager::ContinuousTask::Mgr::GetAllContinuousTasksBySystem");
 
-    std::lock_guard<std::mutex> lock(mutex_);
-    GET_BACK_GROUND_TASK_MANAGER_PROXY_RETURN
+    auto proxy = GetProxy();
+    if (proxy == nullptr) {
+        BGTASK_LOGE("GetBackgroundTaskManager Proxy failed.");
+        return ERR_BGTASK_SERVICE_NOT_CONNECTED;
+    }
 
-    ErrCode result = proxy_->GetAllContinuousTasksBySystem(list);
+    ErrCode result = proxy->GetAllContinuousTasksBySystem(list);
     return result;
 }
 
 ErrCode BackgroundTaskManager::SetSpecialExemptedProcess(const std::set<std::string> &bundleNameSet)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
-    GET_BACK_GROUND_TASK_MANAGER_PROXY_RETURN
+    auto proxy = GetProxy();
+    if (proxy == nullptr) {
+        BGTASK_LOGE("GetBackgroundTaskManager Proxy failed.");
+        return ERR_BGTASK_SERVICE_NOT_CONNECTED;
+    }
 
-    return proxy_->SetSpecialExemptedProcess(bundleNameSet);
+    return proxy->SetSpecialExemptedProcess(bundleNameSet);
 }
 
 ErrCode BackgroundTaskManager::GetAllContinuousTaskApps(
     std::vector<std::shared_ptr<ContinuousTaskCallbackInfo>> &list)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
-    GET_BACK_GROUND_TASK_MANAGER_PROXY_RETURN
+    auto proxy = GetProxy();
+    if (proxy == nullptr) {
+        BGTASK_LOGE("GetBackgroundTaskManager Proxy failed.");
+        return ERR_BGTASK_SERVICE_NOT_CONNECTED;
+    }
 
     std::vector<ContinuousTaskCallbackInfo> TaskAppsList;
-    ErrCode result = proxy_->GetAllContinuousTaskApps(TaskAppsList);
+    ErrCode result = proxy->GetAllContinuousTaskApps(TaskAppsList);
     if (result == ERR_OK) {
         list.clear();
         for (const auto& item : TaskAppsList) {
@@ -624,18 +742,24 @@ ErrCode BackgroundTaskManager::GetAllContinuousTaskApps(
 
 ErrCode BackgroundTaskManager::SendNotificationByDeteTask(const std::set<std::string> &taskKeys)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
-    GET_BACK_GROUND_TASK_MANAGER_PROXY_RETURN
+    auto proxy = GetProxy();
+    if (proxy == nullptr) {
+        BGTASK_LOGE("GetBackgroundTaskManager Proxy failed.");
+        return ERR_BGTASK_SERVICE_NOT_CONNECTED;
+    }
 
-    return proxy_->SendNotificationByDeteTask(taskKeys);
+    return proxy->SendNotificationByDeteTask(taskKeys);
 }
 
 ErrCode BackgroundTaskManager::RemoveAuthRecord(const ContinuousTaskParam &taskParam)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
-    GET_BACK_GROUND_TASK_MANAGER_PROXY_RETURN
+    auto proxy = GetProxy();
+    if (proxy == nullptr) {
+        BGTASK_LOGE("GetBackgroundTaskManager Proxy failed.");
+        return ERR_BGTASK_SERVICE_NOT_CONNECTED;
+    }
 
-    return proxy_->RemoveAuthRecord(taskParam);
+    return proxy->RemoveAuthRecord(taskParam);
 }
 
 ErrCode BackgroundTaskManager::RequestUpdateDataTransferProgress(const DataTransferProgress &progressInfo)
@@ -643,10 +767,13 @@ ErrCode BackgroundTaskManager::RequestUpdateDataTransferProgress(const DataTrans
     HitraceScoped traceScoped(HITRACE_TAG_OHOS,
         "BackgroundTaskManager::ContinuousTask::Mgr::RequestUpdateDataTransferProgress");
 
-    std::lock_guard<std::mutex> lock(mutex_);
-    GET_BACK_GROUND_TASK_MANAGER_PROXY_RETURN
+    auto proxy = GetProxy();
+    if (proxy == nullptr) {
+        BGTASK_LOGE("GetBackgroundTaskManager Proxy failed.");
+        return ERR_BGTASK_SERVICE_NOT_CONNECTED;
+    }
 
-    return proxy_->UpdateDataTransferProgress(progressInfo);
+    return proxy->UpdateDataTransferProgress(progressInfo);
 }
 
 BackgroundTaskManager::BgTaskMgrDeathRecipient::BgTaskMgrDeathRecipient(BackgroundTaskManager &backgroundTaskManager)

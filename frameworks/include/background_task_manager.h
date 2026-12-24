@@ -397,7 +397,8 @@ public:
      */
     ErrCode RequestUpdateDataTransferProgress(const DataTransferProgress &progressInfo);
 private:
-    bool GetBackgroundTaskManagerProxy();
+    sptr<IBackgroundTaskMgr> GetProxy();
+    bool IsReadyService();
 
 private:
     class BgTaskMgrDeathRecipient : public IRemoteObject::DeathRecipient {
